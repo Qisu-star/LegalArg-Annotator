@@ -1,0 +1,59 @@
+:root {
+  /* 墨蓝案卷 · 朱批细线：与 design/ui-baseline/assets/css/tokens.css 对齐的初始主题 */
+  --paper: #ffffff;
+  --paper-warm: #f6f5f4;
+  --surface: #fbfaf9;
+  --ink: rgba(0, 0, 0, 0.95);
+  --ink-soft: #31302e;
+  --muted: #615d59;
+  --faint: #6f6a64;
+  --border: rgba(0, 0, 0, 0.1);
+  --border-strong: rgba(0, 0, 0, 0.18);
+  --accent: #1f4e79;
+  --accent-strong: #173a5c;
+  --accent-soft: #eef3f8;
+  --cinnabar: #a33a2a;
+  --cinnabar-soft: #fbefec;
+  --success: #16794a;
+  --success-soft: #eaf6ee;
+  --warning: #a0500a;
+  --warning-soft: #fdf3e7;
+  --danger: #b42318;
+  --danger-soft: #fdecea;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.03), 0 2px 6px rgba(0, 0, 0, 0.04);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 24px rgba(0, 0, 0, 0.05);
+  --font-serif: 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', SimSun, serif;
+  --font-sans: 'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', system-ui, sans-serif;
+  --font-mono: 'Cascadia Code', Consolas, 'SFMono-Regular', Menlo, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  margin: 0;
+  min-height: 100%;
+}
+
+body {
+  background: var(--paper-warm);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: var(--accent);
+}
+
+::selection {
+  background: var(--accent-soft);
+}

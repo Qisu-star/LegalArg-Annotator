@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="LegalArg-Annotator 法律论证标注与教学支持系统 · 高保真 UI 基线原型，面向 Vue 3 + TypeScript + Element Plus 桌面前端。">
+  <meta name="theme-color" content="#ffffff">
+  <title>我的任务 · LegalArg</title>
+  <link rel="stylesheet" href="assets/css/tokens.css">
+  <link rel="stylesheet" href="assets/css/app.css">
+  <link rel="stylesheet" href="assets/css/workspace.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">跳到主要内容</a>
+
+  <!-- ════════════════════════════════════════════════════════════
+       登录 / 注册视图（与主应用通过右上角账户菜单切换）
+  ═══════════════════════════════════════════════════════════════ -->
+  <div id="auth-screen" class="auth-screen" hidden>
+    <div class="auth-frame">
+      <section class="auth-brand" aria-labelledby="auth-brand-title">
+        <div class="auth-brand-top">
+          <span class="brand-seal" aria-hidden="true">法</span>
+          <span class="auth-brand-word"><strong>LegalArg</strong><span>法律论证标注与教学支持</span></span>
+        </div>
+
+        <div class="auth-copy">
+          <p class="eyebrow eyebrow-rule">LEGAL ARGUMENT ANNOTATION</p>
+          <h1 id="auth-brand-title">让裁判理由的<br>每一次论证，<br><em>都有迹可循。</em></h1>
+          <p>面向法学研究团队与师生的三阶段标注、拼装式裁定与教学协作平台。冷静、精确、可复核。</p>
+        </div>
+
+        <ol class="auth-steps" aria-label="三阶段流程">
+          <li><span class="n">01</span><strong>切割</strong><span>划分语义完整的论证单元</span></li>
+          <li><span class="n">02</span><strong>要素 / 标签</strong><span>标注要素与论证关系</span></li>
+          <li><span class="n">03</span><strong>裁定</strong><span>拼装版本并核对一致率</span></li>
+        </ol>
+        <p class="auth-foot">教学演示原型 · 所有案例与人员均为合成数据</p>
+      </section>
+
+      <section class="auth-panel" aria-label="账户访问">
+        <div class="auth-panel-top">
+          <span class="auth-env">教学演示环境</span>
+          <button type="button" class="link-btn" data-action="enter-app-demo">
+            返回应用预览
+            <svg class="od-icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </button>
+        </div>
+
+        <div class="auth-tabs" role="tablist" aria-label="登录或注册">
+          <button type="button" class="auth-tab is-active" id="auth-tab-login" role="tab" data-action="set-auth-mode" data-mode="login" aria-selected="true" aria-controls="login-panel" tabindex="0">登录</button>
+          <button type="button" class="auth-tab" id="auth-tab-register" role="tab" data-action="set-auth-mode" data-mode="register" aria-selected="false" aria-controls="register-panel" tabindex="-1">注册</button>
+        </div>
+
+        <!-- 登录面板 -->
+        <div id="login-panel" role="tabpanel" aria-labelledby="auth-tab-login">
+          <h2>欢迎回来</h2>
+          <p class="auth-desc">登录后继续你的标注、裁定与教学任务。演示账号已为你预填。</p>
+
+          <form id="login-form" class="auth-form" novalidate>
+            <div class="field">
+              <label for="login-email">邮箱</label>
+              <div class="input-icon-wrap">
+                <svg class="od-icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
+                <input class="input" id="login-email" name="email" type="email" value="lin.zhiyuan@example.edu" autocomplete="username" data-validate aria-describedby="login-email-error" aria-required="true">
+              </div>
+              <p class="field-error" id="login-email-error" hidden>
+                <svg class="od-icon icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 4l9 16H3L12 4z"/><path d="M12 10v4"/><path d="M12 17.2v.1"/></svg>
+                <span></span>
+              </p>
+            </div>
+
+            <div class="field">
+              <label for="login-password">密码</label>
+              <div class="password-wrap">
+                <input class="input" id="login-password" name="password" type="password" value="legalarg2026" autocomplete="current-password" data-validate aria-describedby="login-password-error" aria-required="true">
+                <button type="button" class="password-toggle" data-action="toggle-password" data-target="login-password" aria-label="显示密码" aria-pressed="false">
+                  <svg class="od-icon icon-md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+              </div>
+              <p class="field-error" id="login-password-error" hidden>
+                <svg class="od-icon icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 4l9 16H3L12 4z"/><path d="M12 10v4"/><path d="M12 17.2v.1"/></svg>
+                <span></span>
+              </p>
+            </div>
+
+            <div class="auth-form-row">
+              <label class="checkbox" for="login-remember"><input id="login-remember" type="checkbox" checked>记住我</label>
+              <button type="button" class="link-btn" data-action="forgot-password">忘记密码？</button>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-lg btn-block" id="login-submit">
+              <span class="btn-spinner" id="login-spinner" hidden><span class="spinner"></span></span>
+              <span id="login-submit-label">登录</span>
+            </button>
+          </form>
+
+          <div class="auth-demo-note">
+            演示账号：<code>lin.zhiyuan@example.edu</code> · 密码 <code>legalarg2026</code>。直接点击“登录”即可进入；所有校验仅在失焦或提交时触发。
+          </div>
+          <p class="auth-switch-line">还没有账号？<button type="button" class="link-btn" data-action="set-auth-mode" data-mode="register">创建一个账号</button></p>
+        </div>
+
+        <!-- 注册面板 -->
+        <div id="register-panel" role="tabpanel" aria-labelledby="auth-tab-register" hidden>
+          <h2>创建账号</h2>
+          <p class="auth-desc">加入教学演示环境，创建后可切换学生、教师或研究者身份体验作业流程。</p>
+
+          <form id="register-form" class="auth-form" novalidate>
+            <div class="field">
+              <label for="register-name">姓名或昵称</label>
+              <input class="input" id="register-name" name="name" type="text" placeholder="例如：陈一诺" autocomplete="name" data-validate aria-describedby="register-name-error" aria-required="true">
+              <p class="field-error" id="register-name-error" hidden>
+                <svg class="od-icon icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 4l9 16H3L12 4z"/><path d="M12 10v4"/><path d="M12 17.2v.1"/></svg>
+                <span></span>
+              </p>
+            </div>
+
+            <div class="field">
+              <label for="register-email">邮箱</label>
+              <input class="input" id="register-email" name="email" type="email" placeholder="name@example.edu" autocomplete="email" data-validate aria-describedby="register-email-error" aria-required="true">
+              <p class="field-error" id="register-email-error" hidden>
+                <svg class="od-icon icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 4l9 16H3L12 4z"/><path d="M12 10v4"/><path d="M12 17.2v.1"/></svg>
+                <span></span>
+              </p>
+            </div>
+
+            <div class="form-grid-2">
+              <div class="field">
+                <label for="register-password">设置密码</label>
+                <div class="password-wrap">
+                  <input class="input" id="register-password" name="new-password" type="password" placeholder="至少 6 位" autocomplete="new-password" data-validate aria-describedby="register-password-error" aria-required="true">
+                  <button type="button" class="password-toggle" data-action="toggle-password" data-target="register-password" aria-label="显示密码" aria-pressed="false">
+                    <svg class="od-icon icon-md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+                  </button>
+                </div>
+                <p class="field-error" id="register-password-error" hidden>
+                  <svg class="od-icon icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 4l9 16H3L12 4z"/><path d="M12 10v4"/><path d="M12 17.2v.1"/></svg>
+                  <span></span>
+                </p>
+              </div>
+              <div class="field">
+                <label for="register-confirm">确认密码</label>
+                <div class="password-wrap">
+                  <input class="input" id="register-confirm" name="confirm-password" type="password" placeholder="再输入一次" autocomplete="new-password" data-validate aria-describedby="register-confirm-error" aria-required="true">
+                  <button type="button" class="password-toggle" data-action="toggle-password" data-target="register-confirm" aria-label="显示密码" aria-pressed="false">
+                    <svg class="od-icon icon-md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+                  </button>
+                </div>
+                <p class="field-error" id="register-confirm-error" hidden>
+                  <svg class="od-icon icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 4l9 16H3L12 4z"/><path d="M12 10v4"/><path d="M12 17.2v.1"/></svg>
+                  <span></span>
+                </p>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="register-role">主要身份</label>
+              <div class="select-wrap">
+                <select class="select" id="register-role" name="role">
+                  <option value="student">学生 · 参与作业作答</option>
+                  <option value="teacher">教师 · 发布与批阅作业</option>
+                  <option value="researcher" selected>研究者 · 标注与裁定</option>
+                </select>
+                <svg class="od-icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
+              </div>
+              <span class="field-hint">身份仅影响顶栏显示；进入应用后仍可切换研究者 / 管理员视角。</span>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-lg btn-block" id="register-submit">
+              <span class="btn-spinner" id="register-spinner" hidden><span class="spinner"></span></span>
+              <span id="register-submit-label">创建账号</span>
+            </button>
+          </form>
+
+          <div class="auth-demo-note">注册不会发送邮件或写入服务器；提交后在当前浏览器会话内直接以新姓名进入原型。</div>
+          <p class="auth-switch-line">已有账号？<button type="button" class="link-btn" data-action="set-auth-mode" data-mode="login">返回登录</button></p>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- ════════════════════════════════════════════════════════════
+       应用外壳
+  ═══════════════════════════════════════════════════════════════ -->
+  <div id="app-shell" class="app-shell">
+    <header class="topbar" id="topbar">
+      <div class="topbar-inner">
+        <button type="button" class="brand" data-action="go-view" data-view="tasks" aria-label="LegalArg 法律论证标注 · 返回我的任务">
+          <span class="brand-seal" aria-hidden="true">法</span>
+          <span class="brand-text"><span class="brand-word">LegalArg</span><span class="brand-sub">法律论证标注</span></span>
+        </button>
+
+        <nav class="primary-nav" aria-label="主导航">
+          <button type="button" class="nav-item" data-action="go-view" data-view="guide">设计基线</button>
+          <button type="button" class="nav-item is-active" data-action="go-view" data-view="tasks" aria-current="page">我的任务</button>
+          <button type="button" class="nav-item" data-action="go-view" data-view="guides">指南列表</button>
+          <button type="button" class="nav-item" data-action="go-view" data-view="assignments">作业列表</button>
+          <span class="nav-sep" data-admin-only hidden></span>
+          <button type="button" class="nav-item" data-action="go-view" data-view="admin-tasks" data-admin-only hidden>任务管理</button>
+          <button type="button" class="nav-item" data-action="go-view" data-view="admin-users" data-admin-only hidden>用户管理</button>
+        </nav>
+
+        <div class="topbar-right">
+          <div class="role-switch" role="group" aria-label="视角切换">
+            <button type="button" class="role-btn is-active" data-action="set-role" data-role="researcher" aria-pressed="true">研究者</button>
+            <button type="button" class="role-btn" data-action="set-role" data-role="admin" aria-pressed="false">管理员</button>
+          </div>
+
+          <div class="user-menu-wrap">
+            <button type="button" class="user-chip" id="user-chip" data-action="toggle-user-menu" aria-haspopup="menu" aria-expanded="false" aria-controls="user-menu">
+              <span class="avatar" id="user-avatar" aria-hidden="true">林</span>
+              <span class="user-chip-text"><span class="user-chip-name" id="user-chip-name">林知远</span><span class="user-chip-role" id="user-chip-role">研究者 · 标注员</span></span>
+              <svg class="od-icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
+            </button>
+            <div class="user-menu" id="user-menu" role="menu" aria-label="账户菜单" hidden>
+              <div class="user-menu-head">
+                <strong id="user-menu-name">林知远</strong>
+                <span id="user-email">lin.zhiyuan@example.edu</span>
+              </div>
+              <button type="button" role="menuitem" data-action="go-view" data-view="guide">
+                <svg class="od-icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5z"/><path d="M4 19a2 2 0 0 1 2-2h13"/></svg>
+                设计基线
+              </button>
+              <button type="button" role="menuitem" data-action="go-view" data-view="guides">
+                <svg class="od-icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M9 10h6M9 14h6"/></svg>
+                指南列表
+              </button>
+              <div class="user-menu-sep" role="separator"></div>
+              <button type="button" role="menuitem" data-action="open-auth">
+                <svg class="od-icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+                切换账号 / 登录页
+              </button>
+              <button type="button" role="menuitem" class="is-danger" data-action="logout">
+                <svg class="od-icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10 5H5v14h5"/><path d="M14 8l4 4-4 4"/><path d="M18 12H9"/></svg>
+                退出登录
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main id="main-content" class="app-main" tabindex="-1">
+      <section class="view" id="view-guide" data-view="guide" aria-label="设计基线" hidden></section>
+      <section class="view" id="view-tasks" data-view="tasks" aria-label="我的任务"></section>
+      <section class="view view-workbench" id="view-workbench" data-view="workbench" aria-label="标注工作台" hidden></section>
+      <section class="view view-workbench" id="view-adjudication" data-view="adjudication" aria-label="裁定工作台" hidden></section>
+      <section class="view" id="view-guides" data-view="guides" aria-label="指南列表" hidden></section>
+      <section class="view" id="view-assignments" data-view="assignments" aria-label="作业列表" hidden></section>
+      <section class="view" id="view-admin-tasks" data-view="admin-tasks" aria-label="任务管理" hidden></section>
+      <section class="view" id="view-admin-users" data-view="admin-users" aria-label="用户管理" hidden></section>
+    </main>
+  </div>
+
+  <!-- 共享弹窗与轻提示 -->
+  <dialog id="app-dialog" class="od-dialog" aria-labelledby="dialog-title"></dialog>
+  <div id="toast-region" class="toast-region" role="status" aria-live="polite" aria-atomic="false"></div>
+
+  <noscript>
+    <div style="position:fixed;inset:0;z-index:999;background:#ffffff;padding:32px;font-family:system-ui,sans-serif">
+      <h1 style="font-family:serif">LegalArg-Annotator</h1>
+      <p>此交互原型需要启用 JavaScript 才能切换视图与操作任务。</p>
+    </div>
+  </noscript>
+
+  <script src="assets/js/data.js" defer></script>
+  <script src="assets/js/app.js" defer></script>
+</body>
+</html>

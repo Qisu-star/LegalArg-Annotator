@@ -1,0 +1,147 @@
+/* ==========================================================================
+   LegalArg-Annotator · Design Tokens
+   墨蓝案卷 · 朱批细线 —— 基于 Notion 暖中性体系的桌面端设计变量
+   说明：所有颜色、字号、间距、圆角、边框与阴影均在此集中声明，
+   后续移植 Vue 3 + Element Plus 时可直接映射到主题变量。
+   ========================================================================== */
+
+:root {
+  color-scheme: light;
+
+  /* ── 纸面与表面 ─────────────────────────────────────────────── */
+  --bg: #ffffff;
+  --surface: #f6f5f4;              /* 暖白：分区、次级表面 */
+  --surface-warm: var(--surface);
+  --surface-strong: #efedea;       /* 稍深的暖灰：轨道、骨架 */
+  --surface-ink: #163a5c;          /* 深墨蓝：登录品牌区、深色块 */
+  --surface-ink-2: #102c46;
+
+  /* ── 文字 ──────────────────────────────────────────────────── */
+  --fg: rgba(0, 0, 0, 0.95);       /* 暖黑：主文字 */
+  --fg-2: #31302e;                 /* 暖深灰：次级标题 */
+  --muted: #615d59;                /* 暖灰 500：说明文字 */
+  --meta: #6f6a64;                 /* 暖灰 400：元信息、占位（白底 5.3:1，暖白底 4.9:1） */
+  --fg-on-ink: #f6f5f4;
+  --fg-on-ink-muted: #b9c8d6;
+  --on-ink-success: #8fd3ac;
+  --on-ink-danger: #f2a79f;
+
+  /* ── 边框与分隔 ─────────────────────────────────────────────── */
+  --border: rgba(0, 0, 0, 0.1);    /* 极细纸边 */
+  --border-soft: rgba(0, 0, 0, 0.06);
+  --border-strong: rgba(0, 0, 0, 0.18);
+  --border-ink: rgba(255, 255, 255, 0.16);
+
+  /* ── 强调色：深墨蓝 ─────────────────────────────────────────── */
+  --accent: #1f4e79;
+  --accent-hover: #173c60;
+  --accent-active: #112e4a;
+  --accent-on: #ffffff;
+  --accent-soft: #eef3f8;
+  --accent-soft-2: #dfe9f2;
+  --accent-border: rgba(31, 78, 121, 0.24);
+  --accent-muted: #55799c;
+
+  /* ── 批注色：朱砂 ───────────────────────────────────────────── */
+  --cinnabar: #a33a2a;
+  --cinnabar-strong: #842d20;
+  --cinnabar-soft: #fbefec;
+  --cinnabar-border: rgba(163, 58, 42, 0.3);
+  --cinnabar-line: rgba(163, 58, 42, 0.55);
+
+  /* ── 语义色（文字均满足白底 4.5:1） ─────────────────────────── */
+  --success: #16794a;
+  --success-soft: #eaf6ee;
+  --success-border: rgba(22, 121, 74, 0.26);
+  --warn: #a0500a;
+  --warn-soft: #fdf3e7;
+  --warn-border: rgba(160, 80, 10, 0.28);
+  --danger: #b42318;
+  --danger-hover: #912017;
+  --danger-soft: #fdecea;
+  --danger-border: rgba(180, 35, 24, 0.26);
+  --info: #315d82;
+  --info-soft: #eef3f8;
+
+  /* ── 字体 ──────────────────────────────────────────────────── */
+  --font-display: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", serif;
+  --font-body: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Source Han Sans SC", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Cascadia Mono", "SFMono-Regular", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+
+  /* ── 字号与行高 ─────────────────────────────────────────────── */
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-md: 14px;
+  --text-base: 16px;
+  --text-lg: 18px;
+  --text-xl: 22px;
+  --text-2xl: 28px;
+  --text-3xl: 36px;
+  --text-4xl: 44px;
+
+  --leading-tight: 1.16;
+  --leading-snug: 1.35;
+  --leading-body: 1.6;
+  --leading-reading: 1.9;
+
+  --tracking-display: -0.022em;
+  --tracking-heading: -0.012em;
+
+  /* ── 间距（4px 基准） ───────────────────────────────────────── */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* ── 圆角 ──────────────────────────────────────────────────── */
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-pill: 9999px;
+
+  /* ── 阴影：多层低透明度，深度“感到而非看到” ─────────────────── */
+  --elev-flat: none;
+  --elev-ring: 0 0 0 1px var(--border);
+  --elev-raised:
+    rgba(0, 0, 0, 0.04) 0 4px 18px,
+    rgba(0, 0, 0, 0.027) 0 2px 7.85px,
+    rgba(0, 0, 0, 0.02) 0 0.8px 2.93px,
+    rgba(0, 0, 0, 0.01) 0 0.175px 1.04px;
+  --elev-deep:
+    rgba(0, 0, 0, 0.01) 0 1px 3px,
+    rgba(0, 0, 0, 0.02) 0 3px 7px,
+    rgba(0, 0, 0, 0.02) 0 7px 15px,
+    rgba(0, 0, 0, 0.04) 0 14px 28px,
+    rgba(0, 0, 0, 0.05) 0 23px 52px;
+
+  /* ── 焦点 ──────────────────────────────────────────────────── */
+  --focus-ring: 0 0 0 3px rgba(31, 78, 121, 0.24);
+  --focus-outline: 2px solid var(--accent);
+
+  /* ── 动效 ──────────────────────────────────────────────────── */
+  --motion-fast: 150ms;
+  --motion-base: 200ms;
+  --motion-slow: 280ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* ── 布局 ──────────────────────────────────────────────────── */
+  --container-max: 1360px;
+  --container-narrow: 1120px;
+  --gutter-desktop: 32px;
+  --gutter-compact: 24px;
+  --topbar-h: 64px;
+  --pane-radius: var(--radius-lg);
+
+  /* ── 图表与进度 ─────────────────────────────────────────────── */
+  --track: #e9e6e2;
+  --threshold: var(--cinnabar);
+}

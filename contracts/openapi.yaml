@@ -1,0 +1,55 @@
+openapi: 3.0.3
+info:
+  title: LegalArg-Annotator API
+  version: 0.1.0
+  description: |
+    LegalArg-Annotator 的 HTTP 契约。当前仅有工程初始化阶段的健康检查；
+    后续接口由 specs/ 下的 Spec 驱动，并与本文件同批更新。
+servers:
+  - url: /api
+    description: 本地开发反向代理 / 后端上下文路径
+tags:
+  - name: system
+    description: 系统运行状态
+paths:
+  /health:
+    get:
+      tags: [system]
+      operationId: getHealth
+      summary: 服务健康检查
+      responses:
+        '200':
+          description: 服务正常
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+components:
+  schemas:
+    HealthResponse:
+      type: object
+      required: [status, service, timestamp]
+      properties:
+        status:
+          type: string
+          example: ok
+        service:
+          type: string
+          example: legalarg-annotator
+        timestamp:
+          type: string
+          format: date-time
+          example: '2026-12-22T05:00:00Z'
+    ApiError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          example: VALIDATION_FAILED
+        message:
+          type: string
+        details:
+          type: object
+          additionalProperties: true
+          nullable: true

@@ -1,0 +1,39 @@
+# 需求文档
+requirements/
+
+# 空白文档（没什么用）
+Blank.md
+
+# 原型：代码与 spec 暂时都不纳入版本管理
+/prototype/
+
+# 临时验证目录（用完即删）
+/.spike/
+
+# 依赖与构建产物
+node_modules/
+dist/
+dist-plain/
+.pnpm-store/
+
+# 环境变量
+.env
+.env.*
+!.env.example
+
+# 后端与运行时产物
+backend/target/
+target/
+/data/
+backend/data/
+
+# 编辑器 / 系统文件
+.idea/
+.vscode/
+*.iml
+Thumbs.db
+.DS_Store
+
+# 日志（开发日志 log.md 仍需入库）
+*.log
+pnpm-debug.log*
