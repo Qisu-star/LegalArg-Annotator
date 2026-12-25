@@ -9,7 +9,7 @@
 - 开发行为规范：[CLAUDE.md](./CLAUDE.md)、[AGENTS.md](./AGENTS.md)
 - 功能 Spec 与覆盖索引：[specs/README.md](./specs/README.md)
 - 开发计划：[plans/](./plans/)
-- 开发日志：[log.md](./log.md)
+- 开发日志：[logs/](./logs/)（说明与索引见 [log.md](./log.md)）
 - 前端 UI 设计基线：[design/README.md](./design/README.md)（由 OpenDesign 生成）
 - HTTP 契约：[contracts/openapi.yaml](./contracts/openapi.yaml)
 
@@ -22,6 +22,7 @@ contracts/    OpenAPI 契约（唯一权威来源）
 design/       OpenDesign 生成的 UI 设计基线（设计参考）
 specs/        按业务模块组织的功能 Spec
 plans/        Agent / 成员的开发计划
+logs/         开发日志（每个完成单元一个独立文件）
 ```
 
 ## 环境要求
@@ -90,4 +91,4 @@ pnpm build
 
 ## 协作
 
-提交前请阅读 [CLAUDE.md](./CLAUDE.md)（TDD、Git 分支与 commit、`plans/`、`log.md` 填写规则）。首次提交后，后续变更按分支/PR 规范进行。
+提交前请阅读 [CLAUDE.md](./CLAUDE.md)（TDD、Git 分支与 commit、`plans/`、`logs/` 单条目日志规则）。首次提交后，后续变更按分支/PR 规范进行。
