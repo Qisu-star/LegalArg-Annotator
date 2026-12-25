@@ -95,6 +95,25 @@ describe('AuthView 登录与注册（Spec 001 AC-01/02/03/04/09）', () => {
     expect(useSessionStore().isAuthenticated).toBe(false)
   })
 
+  it('登录与注册入口不展示原型标注、流程步骤或印章 logo', async () => {
+    const w = await mountAt('/login', 'login')
+    expect(w.text()).not.toContain('Spec 001')
+    expect(w.text()).not.toContain('切割')
+    expect(w.find('.brand-seal').exists()).toBe(false)
+    expect(w.get('.brand-name').text()).toContain('LegalArg')
+
+    await router.push('/register')
+    await flushPromises()
+    const registerWrapper = mount(AuthView, {
+      props: { mode: 'register' },
+      global: { plugins: [pinia, router] },
+      attachTo: document.body,
+    })
+    expect(registerWrapper.text()).not.toContain('Spec 001')
+    expect(registerWrapper.find('.brand-seal').exists()).toBe(false)
+    registerWrapper.unmount()
+  })
+
   it('登录请求进行中时禁用提交并显示登录中，完成后才跳转', async () => {
     let resolveLogin!: (value: AuthSession) => void
     const pending = new Promise<AuthSession>((resolve) => {

@@ -145,17 +145,9 @@ function fillDemoAccount(id: string) {
           <p class="eyebrow eyebrow-on-dark">LEGAL ARGUMENT ANNOTATION</p>
           <h1>让裁判理由的<br />每一次论证，<br /><em>都有迹可循。</em></h1>
           <p class="auth-aside-lede">
-            面向法学研究团队与师生的法律论证标注与教学支持平台。冷静、精确、可复核。
+            面向法学研究团队与师生的法律论证标注与教学支持平台。
           </p>
         </div>
-
-        <ol class="auth-steps" aria-label="标注流程">
-          <li><span class="auth-step-index">01</span><strong>切割</strong><span>划分语义完整的论证单元</span></li>
-          <li><span class="auth-step-index">02</span><strong>要素 / 标签</strong><span>标注要素与论证关系</span></li>
-          <li><span class="auth-step-index">03</span><strong>裁定</strong><span>拼装版本并核对一致率</span></li>
-        </ol>
-
-        <p class="auth-aside-foot">Spec 001 · 账号注册登录与登录后导航</p>
       </aside>
 
       <section class="auth-panel" aria-labelledby="auth-title">
@@ -174,7 +166,7 @@ function fillDemoAccount(id: string) {
           <h2 id="auth-title">{{ isLogin ? '登录工作台' : '创建普通账号' }}</h2>
           <p>
             {{ isLogin
-              ? '输入用户名与密码，继续你的标注、裁定或教学工作。'
+              ? '输入用户名与密码，进入你的工作台。'
               : '注册后获得普通用户账号；学生、教师或专家权限位由管理员另行授予。' }}
           </p>
         </div>
