@@ -21,6 +21,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 注册普通用户
+         * @description 注册产生普通用户，不授予学生、教师或专家权限位。
+         */
+        post: operations["register"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 用户名密码登录
+         * @description 登录成功返回访问凭据与当前用户身份；凭据错误不区分用户不存在或密码错误。
+         */
+        post: operations["login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 退出登录
+         * @description 服务端记录退出动作；客户端负责清除内存中的登录凭据。
+         */
+        post: operations["logout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -43,6 +103,52 @@ export interface components {
             details?: {
                 [key: string]: unknown;
             } | null;
+        };
+        /**
+         * @description 学生、教师、专家权限位；学生与教师、专家互斥，教师与专家可并存。
+         * @enum {string}
+         */
+        PermissionBit: "student" | "teacher" | "expert";
+        RegisterRequest: {
+            /**
+             * @description 登录用户名（全局唯一标识）；比较时去除首尾空白。
+             * @example user01
+             */
+            username: string;
+            /**
+             * Format: password
+             * @description 密码原文仅用于本次请求，服务端不得明文保存或回显。
+             */
+            password: string;
+        };
+        LoginRequest: {
+            /** @example user01 */
+            username: string;
+            /** Format: password */
+            password: string;
+        };
+        AuthUser: {
+            /**
+             * @description 用户 ID（登录用户名）
+             * @example user01
+             */
+            id: string;
+            /**
+             * @description normal 为普通用户（含师生用户）；admin 为系统管理员。
+             * @example normal
+             * @enum {string}
+             */
+            accountType: "normal" | "admin";
+            /**
+             * @description 普通用户的权限位；管理员不得拥有这些权限位。注册产生普通用户时为空数组。
+             * @example []
+             */
+            permissions: components["schemas"]["PermissionBit"][];
+        };
+        AuthSession: {
+            /** @description 访问凭据；前端只保存在内存中，不写入 localStorage。 */
+            accessToken: string;
+            user: components["schemas"]["AuthUser"];
         };
     };
     responses: never;
@@ -69,6 +175,117 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthResponse"];
+                };
+            };
+        };
+    };
+    register: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegisterRequest"];
+            };
+        };
+        responses: {
+            /** @description 注册成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthUser"];
+                };
+            };
+            /** @description 用户名已存在（ACCOUNT_TAKEN） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求字段非法（VALIDATION_FAILED） */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    login: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginRequest"];
+            };
+        };
+        responses: {
+            /** @description 登录成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthSession"];
+                };
+            };
+            /** @description 凭据错误（INVALID_CREDENTIALS） */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求字段缺失或非法（VALIDATION_FAILED） */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    logout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 已退出 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 未认证（UNAUTHENTICATED） */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
                 };
             };
         };

@@ -1,0 +1,121 @@
+import { createPinia, setActivePinia } from 'pinia'
+import { createMemoryHistory } from 'vue-router'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { DEMO_PASSWORD, resetMockAuthState } from '@/api/mockAuth'
+import { useSessionStore } from '@/stores/session'
+import { createAppRouter } from './index'
+
+let router: ReturnType<typeof createAppRouter>
+
+async function loginAs(id: string) {
+  const session = useSessionStore()
+  await session.login(id, DEMO_PASSWORD)
+}
+
+beforeEach(async () => {
+  resetMockAuthState()
+  setActivePinia(createPinia())
+  router = createAppRouter(createMemoryHistory())
+  await router.push('/login')
+  await router.isReady()
+})
+
+describe('路由守卫（Spec 001 AC-04–07、AC-10）', () => {
+  it('未登录访问受保护页面回到登录页，并保留原目标', async () => {
+    await router.push('/my-tasks')
+    expect(router.currentRoute.value.name).toBe('login')
+    expect(router.currentRoute.value.query.redirect).toBe('/my-tasks')
+
+    await router.push('/')
+    expect(router.currentRoute.value.name).toBe('login')
+    expect(router.currentRoute.value.query.redirect).toBeUndefined()
+  })
+
+  it('普通用户默认进入我的任务；可访问指南；不能访问管理页面或作业列表', async () => {
+    await loginAs('user01')
+
+    await router.push('/')
+    expect(router.currentRoute.value.fullPath).toBe('/my-tasks')
+
+    await router.push('/guides')
+    expect(router.currentRoute.value.path).toBe('/guides')
+
+    await router.push('/tasks')
+    expect(router.currentRoute.value.path).toBe('/my-tasks')
+    expect(router.currentRoute.value.query.accessDenied).toBe('1')
+
+    await router.push('/users')
+    expect(router.currentRoute.value.path).toBe('/my-tasks')
+    expect(router.currentRoute.value.query.accessDenied).toBe('1')
+
+    await router.push('/homework')
+    expect(router.currentRoute.value.path).toBe('/my-tasks')
+    expect(router.currentRoute.value.query.accessDenied).toBe('1')
+  })
+
+  it('教师可以进入作业列表，访问登录页回到默认入口', async () => {
+    await loginAs('teacher01')
+    await router.push('/homework')
+    expect(router.currentRoute.value.path).toBe('/homework')
+
+    await router.push('/login')
+    expect(router.currentRoute.value.path).toBe('/my-tasks')
+  })
+
+  it('学生可以进入作业列表', async () => {
+    await loginAs('student01')
+    await router.push('/homework')
+    expect(router.currentRoute.value.path).toBe('/homework')
+  })
+
+  it('仅有专家权限位的用户不能进入作业列表', async () => {
+    await loginAs('expert01')
+    await router.push('/homework')
+    expect(router.currentRoute.value.path).toBe('/my-tasks')
+    expect(router.currentRoute.value.query.accessDenied).toBe('1')
+  })
+
+  it('管理员默认进入任务管理；可访问指南与用户管理；不能访问我的任务或作业列表', async () => {
+    await loginAs('admin')
+
+    await router.push('/')
+    expect(router.currentRoute.value.fullPath).toBe('/tasks')
+
+    await router.push('/guides')
+    expect(router.currentRoute.value.path).toBe('/guides')
+
+    await router.push('/users')
+    expect(router.currentRoute.value.path).toBe('/users')
+
+    await router.push('/my-tasks')
+    expect(router.currentRoute.value.path).toBe('/tasks')
+    expect(router.currentRoute.value.query.accessDenied).toBe('1')
+
+    await router.push('/homework')
+    expect(router.currentRoute.value.path).toBe('/tasks')
+    expect(router.currentRoute.value.query.accessDenied).toBe('1')
+  })
+
+  it('已登录用户访问登录/注册页会回到默认入口', async () => {
+    await loginAs('teacher01')
+    await router.push('/guides')
+    await router.push('/login')
+    expect(router.currentRoute.value.path).toBe('/my-tasks')
+
+    await router.push('/guides')
+    await router.push('/register')
+    expect(router.currentRoute.value.path).toBe('/my-tasks')
+  })
+
+  it('退出后重新访问受保护页面会要求重新登录', async () => {
+    await loginAs('admin')
+    await router.push('/users')
+    expect(router.currentRoute.value.path).toBe('/users')
+
+    const session = useSessionStore()
+    await session.logout()
+    await router.push('/tasks')
+    expect(router.currentRoute.value.name).toBe('login')
+    expect(router.currentRoute.value.query.redirect).toBe('/tasks')
+  })
+})

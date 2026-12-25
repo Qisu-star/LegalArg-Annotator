@@ -66,7 +66,19 @@ logs/         开发日志（每个完成单元一个独立文件）
    pnpm dev
    ```
 
-   默认 `VITE_API_BASE_URL=http://localhost:8080/api`；前端开发服务器默认 `http://localhost:5173`。
+   默认 `VITE_API_BASE_URL=http://localhost:8080/api`；前端开发服务器默认 `http://localhost:5173`。  
+   Vite 从仓库根目录的 `.env` 读取 `VITE_*` 变量；只改数据库密码不影响前端。
+
+## 首轮 UI：账号与导航（Spec 001）
+
+`frontend/` 已按 Spec 001 交付第一批 UI 模板：
+
+- `/login`、`/register`：登录、注册、加载中、字段/凭据错误；登录凭据只保存在内存，刷新即失效。
+- `/my-tasks`、`/tasks`、`/guides`、`/homework`、`/users`：登录后外壳与各角色导航；页面内容为后续 Spec 占位。
+- 路由守卫：未登录回登录页并保留原目标；越权回默认入口并显示提示。
+- 该批前端**默认使用 mock 认证适配器**（`VITE_AUTH_ADAPTER=mock`），不连接真实后端；后端认证（C 负责）按 [contracts/openapi.yaml](./contracts/openapi.yaml) 中的 `POST /auth/register`、`POST /auth/login`、`POST /auth/logout` 实现后，将 `VITE_AUTH_ADAPTER` 设为 `api` 联调。
+- 本地演示账号（密码统一为 `LegalArg2026`）：`user01`（普通用户）、`teacher01`（教师）、`student01`（学生）、`expert01`（专家）、`admin`（管理员）、`teacher02`（教师 + 专家）。这些账号仅存在于前端 mock 内存中，不是数据库数据。
+- 设计参考：[design/001-auth-navigation/README.md](./design/001-auth-navigation/README.md)。
 
 ## 验证命令（计划基线）
 
@@ -86,8 +98,8 @@ pnpm build
 
 ## 当前范围
 
-- 已包含：Spring Boot 后端骨架、统一错误体基础、安全/上下文路径/健康接口；Vue 前端骨架与健康检查；Compose MySQL；OpenAPI 健康接口；OpenDesign UI 设计基线。
-- 未包含：登录注册、任务、标注、裁定、导出、教学等业务功能（按 Specs 001–017 后续实现）；第一版数据库业务表与 JWT 登录实现。
+- 已包含：Spring Boot 后端骨架、统一错误体基础、安全/上下文路径/健康接口；Vue 前端骨架；Spec 001 的登录/注册/角色导航/路由守卫 UI 模板（mock 认证）；Compose MySQL；OpenAPI 健康接口与 auth 契约草案；OpenDesign UI 设计参考。
+- 未包含：001 的真实后端认证、密码存储与 JWT；002–017 的业务功能；第一版数据库业务表。
 
 ## 协作
 
