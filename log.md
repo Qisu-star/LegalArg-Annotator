@@ -1,15 +1,34 @@
-# 开发日志
+# 开发日志索引
 
-> 本文件是所有成员的共同开发日志。**只追加，不改写或删除他人记录**。
+> 本文件是开发日志的**说明与索引**，不是填写位置。实际日志存放在 [`logs/`](./logs/) 下，每个完成单元一个独立文件。
 > 规则见根目录 [`CLAUDE.md`](./CLAUDE.md) 第 6 节。
->
-> 每完成一段有意义的开发工作（功能、缺陷修复、契约/迁移、重要文档或规范变更），在本文件末尾追加一条记录。
-> `填写人` 必须写明成员（姓名或组内代号）与 Agent 名称/工具，例如 `A / Claude Code`；不得只写“AI”或留空。
 
-## 填写格式
+## 为什么按文件拆分
+
+多人、多个 Agent 并行开发时，如果都在同一个 `log.md` 末尾追加，容易在 push/合并时产生同一位置的冲突。现在每条日志是一个独立文件，不同分支新增不同路径，Git 可以直接合并，不需要争用共享文件末尾。
+
+## 文件命名
 
 ```text
-## YYYY-MM-DD HH:mm — [Spec 编号] 简短标题
+logs/YYYY-MM-DD-HHMM-<成员代号>-<agent>-<slug>.md
+```
+
+例如：
+
+- `logs/2026-12-22-1334-A-deepseek-harness-project-initialization.md`
+- `logs/2026-12-25-1425-A-deepseek-harness-devlog-single-entry.md`
+
+- 时间用本地时间，`HHMM` 为 24 小时制；`slug` 使用小写英文、数字和连字符。
+- 每个文件只放**一条**日志；不同任务的日志拆成不同文件。
+- 不覆盖已有文件；同一分钟重名时在末尾追加 `-2`、`-3` 等后缀。
+- 日志文件和对应代码一起提交在同一分支/PR；不要直接在根 `log.md` 追加记录。
+- 根 `log.md` 只在日志规则或索引结构变化时更新；已合并的日志不重写，需要更正时新增一条说明。
+- 查看时按文件名排序即可得到时间顺序（也可运行 `Get-ChildItem logs` 或 `ls logs`）。
+
+## 单条格式
+
+```text
+# YYYY-MM-DD HH:mm — [Spec 编号] 简短标题
 
 - 填写人：<成员姓名或组内代号> / <Agent 名称>
 - 分支 / 提交：<分支名> / <commit hash 或 PR 链接>
@@ -19,13 +38,8 @@
 - 遗留 / 下一步：...
 ```
 
-> 提示：将本段格式说明保留在前部作为填写参考；实际记录请追加在文件末尾，按时间顺序排列，不要覆盖已有记录。
-
-## 2026-12-22 13:34 — [初始化] 前后端工程、契约与 OpenDesign UI 基线
-
-- 填写人：A / DeepSeek Harness
-- 分支 / 提交：main / 首次提交（chore(repo): 初始化项目工程、设计基线与开发文档）
-- 关联 Spec / AC：无（阶段 0 工程初始化；计划见 plans/2026-12-22-project-initialization.md）
-- 完成内容：建立 Spring Boot 3.3.5 / Java 17 后端骨架（health、统一错误体基础、Spring Security/CORS、MyBatis-Plus/Flyway/MySQL 依赖、V1__baseline.sql）；建立 Vite + Vue 3 + TypeScript 前端骨架（Pinia、Router、Element Plus、OpenAPI 生成类型、健康检查初始页）；新增 compose.yaml、.env.example、contracts/openapi.yaml、README 与 .gitignore 更新；通过 OpenDesign MCP（frontend-design、Notion 方向）生成并归档「墨蓝案卷 · 朱批细线」UI 基线到 design/ui-baseline/；补充开发规范 bootstrap 例外及本计划/日志。
-- 验证：后端 `mvn -Dtest=HealthControllerTest test` 通过（先确认缺实现时测试编译失败，再实现后通过），`mvn -DskipTests package` 成功；前端 `pnpm run test` 2 passed，`pnpm run build` 成功（Element Plus 全量引入导致大 chunk 警告）；`docker compose config -q` 通过；OpenDesign 运行成功（artifact 语法校验通过），默认「我的任务」在 Edge 无头 1440px 截图检查；前端初始页在 1440/1280 截图检查。验证环境 JDK 25（release 17）、Node 24.18、pnpm 11.28。
-- 遗留 / 下一步：Docker daemon 未运行，未启动 MySQL、未做完整 Spring 上下文/全栈联调；未安装 JDK 17，依赖已通过 `pnpm install --ignore-scripts`（沙箱环境无法执行 esbuild/vue-demi 的 postinstall）；全量引入 Element Plus 的 chunk 提醒后续优化；OpenDesign 原型的其他视图尚未逐页截图，原型不连后端、仅为设计参考。下一步按 Specs 001–003 与 004–007 开第一批迭代。
+- `填写人` 必须写明实际成员（或组内代号）与 Agent 名称/工具，例如 `A / DeepSeek Harness`；不得只写“AI”或留空。
+- 必须如实填写测试/验收结果；未运行的项写“未运行/未验证”，不得虚构通过。
+- 每条记录应关联 Spec 编号或任务；无法关联时说明原因。
+- 一条日志对应一个可独立说明的完成单元；不要把未完成的探索性修改写成已完成。
+- 每个完成单元只由完成者或其 Agent 新增自己的日志文件；不改写、不删除他人日志。若发生合并冲突，保留双方全部记录。
