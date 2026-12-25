@@ -1,9 +1,9 @@
 openapi: 3.0.3
 info:
   title: LegalArg-Annotator API
-  version: 0.1.0
+  version: 0.2.0
   description: |
-    LegalArg-Annotator 的 HTTP 契约。当前仅有工程初始化阶段的健康检查；
+    LegalArg-Annotator 的 HTTP 契约。当前包含健康检查与 Spec 001 的认证操作草案；
     后续接口由 specs/ 下的 Spec 驱动，并与本文件同批更新。
 servers:
   - url: /api
@@ -11,6 +11,8 @@ servers:
 tags:
   - name: system
     description: 系统运行状态
+  - name: auth
+    description: 账号注册、登录与退出
 paths:
   /health:
     get:
@@ -24,7 +26,93 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HealthResponse'
+  /auth/register:
+    post:
+      tags: [auth]
+      operationId: register
+      summary: 注册普通用户
+      description: 注册产生普通用户，不授予学生、教师或专家权限位。
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: 注册成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthUser'
+        '409':
+          description: 用户名已存在（ACCOUNT_TAKEN）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: 请求字段非法（VALIDATION_FAILED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      summary: 用户名密码登录
+      description: 登录成功返回访问凭据与当前用户身份；凭据错误不区分用户不存在或密码错误。
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: 登录成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSession'
+        '401':
+          description: 凭据错误（INVALID_CREDENTIALS）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: 请求字段缺失或非法（VALIDATION_FAILED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      summary: 退出登录
+      description: 服务端记录退出动作；客户端负责清除内存中的登录凭据。
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: 已退出
+        '401':
+          description: 未认证（UNAUTHENTICATED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
   schemas:
     HealthResponse:
       type: object
@@ -53,3 +141,64 @@ components:
           type: object
           additionalProperties: true
           nullable: true
+    PermissionBit:
+      type: string
+      enum: [student, teacher, expert]
+      description: 学生、教师、专家权限位；学生与教师、专家互斥，教师与专家可并存。
+    RegisterRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+          minLength: 1
+          description: 登录用户名（全局唯一标识）；比较时去除首尾空白。
+          example: user01
+        password:
+          type: string
+          minLength: 1
+          format: password
+          writeOnly: true
+          description: 密码原文仅用于本次请求，服务端不得明文保存或回显。
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+          minLength: 1
+          example: user01
+        password:
+          type: string
+          minLength: 1
+          format: password
+          writeOnly: true
+    AuthUser:
+      type: object
+      required: [id, accountType, permissions]
+      properties:
+        id:
+          type: string
+          description: 用户 ID（登录用户名）
+          example: user01
+        accountType:
+          type: string
+          enum: [normal, admin]
+          description: normal 为普通用户（含师生用户）；admin 为系统管理员。
+          example: normal
+        permissions:
+          type: array
+          items:
+            $ref: '#/components/schemas/PermissionBit'
+          uniqueItems: true
+          description: 普通用户的权限位；管理员不得拥有这些权限位。注册产生普通用户时为空数组。
+          example: []
+    AuthSession:
+      type: object
+      required: [accessToken, user]
+      properties:
+        accessToken:
+          type: string
+          description: 访问凭据；前端只保存在内存中，不写入 localStorage。
+        user:
+          $ref: '#/components/schemas/AuthUser'

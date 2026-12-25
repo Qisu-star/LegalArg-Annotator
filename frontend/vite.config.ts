@@ -4,6 +4,8 @@ import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
   plugins: [vue()],
+  // 与仓库根目录的 .env 共用同一份本地环境配置（Vite 只暴露 VITE_ 前缀变量）。
+  envDir: '..',
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
