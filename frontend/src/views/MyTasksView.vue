@@ -1,0 +1,127 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { RouterLink } from 'vue-router'
+import PageState from '@/components/PageState.vue'
+import { workspaceMock, type MyTask } from '@/mocks/workspace'
+
+const tasks = ref<MyTask[]>([])
+const state = ref<'loading' | 'ready' | 'error'>('loading')
+const errorMessage = ref('')
+const keyword = ref('')
+
+const filteredTasks = computed(() => {
+  const query = keyword.value.trim().toLowerCase()
+  if (!query) return tasks.value
+  return tasks.value.filter((task) => task.name.toLowerCase().includes(query))
+})
+
+async function loadTasks() {
+  state.value = 'loading'
+  try {
+    tasks.value = await workspaceMock.listMyTasks()
+    state.value = 'ready'
+  } catch (error) {
+    errorMessage.value = error instanceof Error ? error.message : '无法加载任务，请稍后重试'
+    state.value = 'error'
+  }
+}
+
+onMounted(loadTasks)
+</script>
+
+<template>
+  <section class="stage-page" aria-labelledby="my-tasks-title">
+    <header class="stage-page-head">
+      <div>
+        <p class="stage-eyebrow">WORKBENCH</p>
+        <h1 id="my-tasks-title">我的任务</h1>
+        <p>查看本人参与的任务、当前角色与下一步入口。</p>
+      </div>
+      <RouterLink class="stage-button is-primary" to="/tasks/new">＋ 创建标注任务</RouterLink>
+    </header>
+
+    <div class="stage-toolbar">
+      <label class="stage-filter" for="my-tasks-search">
+        <span>任务名称</span>
+        <input id="my-tasks-search" v-model="keyword" type="search" placeholder="输入关键词筛选任务" autocomplete="off" />
+      </label>
+      <p class="stage-count" role="status">共 {{ filteredTasks.length }} 项任务</p>
+    </div>
+
+    <PageState v-if="state === 'loading'" kind="loading" title="正在加载我的任务…" />
+    <PageState
+      v-else-if="state === 'error'"
+      kind="error"
+      title="任务加载失败"
+      :description="errorMessage"
+      @retry="loadTasks"
+    />
+    <PageState
+      v-else-if="!tasks.length"
+      kind="empty"
+      title="暂时没有参与的任务"
+      description="创建任务后，你会在“我的任务”中看到自己的角色与待办入口。"
+    />
+    <PageState
+      v-else-if="!filteredTasks.length"
+      kind="empty"
+      title="没有匹配的任务"
+      description="换一个任务名称关键词试试。"
+    >
+      <button type="button" class="stage-button is-quiet" @click="keyword = ''">清空筛选</button>
+    </PageState>
+
+    <ul v-else class="task-list">
+      <li v-for="task in filteredTasks" :key="task.id">
+        <article class="task-card">
+          <div class="task-card-head">
+            <div>
+              <h2>{{ task.name }}</h2>
+              <p class="task-card-subline">创建者：{{ task.creator }} · 最近更新 {{ task.updatedAt }}</p>
+            </div>
+            <span class="stage-badge" :class="task.status === 'completed' ? 'is-success' : 'is-progress'">
+              {{ task.status === 'completed' ? '已完成' : '进行中' }}
+            </span>
+          </div>
+
+          <dl class="task-facts">
+            <div>
+              <dt>我的角色</dt>
+              <dd class="stage-chip-row">
+                <span v-for="role in task.roles" :key="role" class="stage-chip">{{ role }}</span>
+              </dd>
+            </div>
+            <div>
+              <dt>参与人员</dt>
+              <dd>{{ task.participants }}</dd>
+            </div>
+            <div class="task-fact-wide">
+              <dt>当前进度</dt>
+              <dd>{{ task.stageSummary }}</dd>
+            </div>
+          </dl>
+
+          <div class="task-actions" aria-label="任务入口">
+            <button
+              v-for="action in task.actions"
+              :key="action.key"
+              type="button"
+              class="stage-button"
+              :class="[action.enabled ? 'is-primary' : 'is-secondary', { 'is-soft-disabled': !action.enabled }]"
+              :disabled="!action.enabled"
+              :title="action.enabled ? action.label : action.reason"
+              :data-action="action.key"
+            >
+              {{ action.label }}
+            </button>
+          </div>
+          <ul v-if="task.actions.some((action) => !action.enabled)" class="task-reasons">
+            <li v-for="action in task.actions.filter((item) => !item.enabled)" :key="action.key">
+              {{ action.label }}：{{ action.reason }}
+            </li>
+          </ul>
+        </article>
+      </li>
+    </ul>
+  </section>
+</template>

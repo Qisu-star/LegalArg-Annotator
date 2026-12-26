@@ -47,3 +47,4 @@ ui-baseline/
 - 设计 token 在 `ui-baseline/assets/css/tokens.css`；`frontend/src/styles/tokens.css` 是当前 Vue 初始壳使用的对齐子集（主色 `#1f4e79`、朱砂 `#a33a2a`、暖白 `#f6f5f4` 等）。
 - `frontend/src/views/HomeView.vue` 是工程初始化阶段的落点页；后续业务页面应复用本原型的布局语言与组件规范，不再另做一套视觉。
 - 修订设计时优先通过 OpenDesign 项目继续迭代，再把产物同步到本目录；不要把它当作已经通过验收的业务页面。
+- Spec 001 的专用设计参考见 [`001-auth-navigation/README.md`](./001-auth-navigation/README.md)；阶段 1 对 006/007 工作台的设计方向与组件准备见 [`phase1-workbench/README.md`](./phase1-workbench/README.md)。
