@@ -58,7 +58,8 @@ describe('AuthView 登录与注册（Spec 001 AC-01/02/03/04/09）', () => {
     expect(router.currentRoute.value.path).toBe('/my-tasks')
     const session = useSessionStore()
     expect(session.isAuthenticated).toBe(true)
-    expect(session.user?.id).toBe('teacher01')
+    expect(session.user?.id).toMatch(/^[0-9A-HJKMNP-TV-Z]{26}$/)
+    expect(session.user?.username).toBe('teacher01')
     expect(session.roleTags).toEqual(['普通用户', '教师'])
     expect(localStorage.length).toBe(0)
     expect(sessionStorage.length).toBe(0)
@@ -135,7 +136,7 @@ describe('AuthView 登录与注册（Spec 001 AC-01/02/03/04/09）', () => {
 
     resolveLogin({
       accessToken: 'token-from-server',
-      user: { id: 'user01', accountType: 'normal', permissions: [] },
+      user: { id: '01J00000000000000000000001', username: 'user01', accountType: 'normal', permissions: [] },
     })
     await flushPromises()
     expect(router.currentRoute.value.path).toBe('/my-tasks')
@@ -176,7 +177,14 @@ describe('AuthView 登录与注册（Spec 001 AC-01/02/03/04/09）', () => {
     await wrapper.get('form').trigger('submit')
     await flushPromises()
     const session = useSessionStore()
-    expect(session.user).toEqual({ id: 'new-user', accountType: 'normal', permissions: [] })
+    expect(session.user).toEqual({
+      id: expect.stringMatching(/^[0-9A-HJKMNP-TV-Z]{26}$/),
+      username: 'new-user',
+      displayName: null,
+      accountType: 'normal',
+      permissions: [],
+    })
+    expect(session.user?.id).not.toBe('new-user')
     expect(router.currentRoute.value.path).toBe('/my-tasks')
   })
 

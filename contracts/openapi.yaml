@@ -1,10 +1,10 @@
 openapi: 3.0.3
 info:
   title: LegalArg-Annotator API
-  version: 0.2.0
+  version: 0.3.0
   description: |
-    LegalArg-Annotator 的 HTTP 契约。当前包含健康检查与 Spec 001 的认证操作草案；
-    后续接口由 specs/ 下的 Spec 驱动，并与本文件同批更新。
+    LegalArg-Annotator 的 HTTP 契约。当前包含健康检查、Spec 001 认证、阶段 0 验收补充的
+    GET /users/assignable（归属 C 的 user 模块）与 012 图示上传接口；后续接口继续按 Spec 增补。
 servers:
   - url: /api
     description: 本地开发反向代理 / 后端上下文路径
@@ -13,6 +13,10 @@ tags:
     description: 系统运行状态
   - name: auth
     description: 账号注册、登录与退出
+  - name: users
+    description: 用户查询与任务人员候选
+  - name: exports
+    description: 任务结果、图示上传与导出
 paths:
   /health:
     get:
@@ -107,6 +111,131 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+  /users/assignable:
+    get:
+      tags: [users]
+      operationId: listAssignableUsers
+      summary: 查询可分配为任务成员的用户
+      description: |
+        Spec 004 的人员候选接口，由 C 的 user 模块实现，B 的 task 模块消费。
+        仅返回普通用户并排除系统管理员；只返回 id、username、displayName 与 expertEligible，
+        不返回密码等敏感信息。q 对登录账号或显示名称做包含匹配；无匹配返回空 items。
+        仅普通用户可调用；系统管理员返回 403。
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 64
+          description: 登录账号或显示名称的包含匹配关键字
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: pageSize
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: 可分配用户分页列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssignableUserPage'
+        '401':
+          description: 未认证（UNAUTHENTICATED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 无权限（FORBIDDEN）；系统管理员不可调用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: 查询参数非法（VALIDATION_FAILED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /tasks/{taskId}/exports/diagram-assets:
+    post:
+      tags: [exports]
+      operationId: uploadDiagramAssets
+      summary: 上传前端渲染的图示导出产物
+      description: |
+        仅任务参与者在任务已完成时可调用。前端从当前最终裁定版本渲染并导出 PNG/JPG/SVG
+        文件（单张或该文书全部分图）；服务端只校验、暂存、打包和记录，不重绘图形。
+        上传成功的 uploadId 在 30 分钟内有效，只能被同一任务、同一格式、同一参与者
+        用于创建一次图片导出；创建图片导出时 POST /tasks/{taskId}/exports 必须携带
+        diagramUploadId，并在创建导出时消费该上传资产。JPG 由前端将渲染结果转为 JPEG。
+        本操作不要求 requestId；重复上传不会重复生成导出任务。
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+          description: 任务 ULID
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DiagramAssetUploadRequest'
+      responses:
+        '201':
+          description: 上传成功；返回有效期内可用的图示导出资产
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DiagramAssetUpload'
+        '401':
+          description: 未认证（UNAUTHENTICATED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 非任务参与者或系统管理员（FORBIDDEN）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: 任务不存在（NOT_FOUND）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: 任务未完成（TASK_NOT_COMPLETED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: 图示格式、文件或字段非法（VALIDATION_FAILED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
 components:
   securitySchemes:
     bearerAuth:
@@ -175,12 +304,25 @@ components:
           writeOnly: true
     AuthUser:
       type: object
-      required: [id, accountType, permissions]
+      required: [id, username, accountType, permissions]
       properties:
         id:
           type: string
-          description: 用户 ID（登录用户名）
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+          description: 用户内部 ID（ULID）；与登录账号分离，不能直接把 ULID 当账号名称展示。
+          example: 01JFH3Z9QK8M2T5V7W0X1Y2Z3A
+        username:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: 登录用户名（全局唯一）；比较时去除首尾空白。
           example: user01
+        displayName:
+          type: string
+          maxLength: 64
+          nullable: true
+          description: 展示名称；可为空，空时界面回退显示 username。
+          example: 演示教师
         accountType:
           type: string
           enum: [normal, admin]
@@ -202,3 +344,110 @@ components:
           description: 访问凭据；前端只保存在内存中，不写入 localStorage。
         user:
           $ref: '#/components/schemas/AuthUser'
+    RequestId:
+      type: string
+      minLength: 1
+      maxLength: 128
+      description: |
+        幂等请求标识（JSON 请求体字段，不是 header）。仅以下操作必填：
+        POST /annotations/{taskId}/{docId}/{stage}/submit（006）、
+        POST /adjudications/start 与 POST /adjudications/{id}/confirm（010）、
+        POST /tasks/{taskId}/exports（012）、
+        POST /homework/{id}/submissions（015）。
+        同一已认证用户、同一操作在 5 分钟内重放相同 requestId，服务端只执行一次并返回
+        首次成功结果；其他写操作不要求该字段。阶段 0 验收决议见
+        plans/2026-12-26-stage0-acceptance.md D-03。
+      example: 01JFH3Z9QK8M2T5V7W0X1Y2Z3B
+    AssignableUser:
+      type: object
+      required: [id, username, displayName, expertEligible]
+      properties:
+        id:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+          description: 用户 ULID
+        username:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: 登录账号
+        displayName:
+          type: string
+          maxLength: 64
+          nullable: true
+          description: 展示名称；可为空
+        expertEligible:
+          type: boolean
+          description: 是否具备 expert 权限位（可被指定为任务专家）
+    AssignableUserPage:
+      type: object
+      required: [items, total, page, pageSize]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AssignableUser'
+        total:
+          type: integer
+          minimum: 0
+        page:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+    DiagramExportFormat:
+      type: string
+      enum: [PNG, JPG, SVG]
+      description: 图示导出格式；JPG 由前端从渲染结果转为 JPEG 后上传，服务端不重绘。
+    DiagramAssetUploadRequest:
+      type: object
+      required: [format, files]
+      properties:
+        format:
+          $ref: '#/components/schemas/DiagramExportFormat'
+        files:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: string
+            format: binary
+          description: 单张或该文书全部分图的图片文件，按导出顺序上传；格式必须与 format 一致。
+    DiagramAsset:
+      type: object
+      required: [assetId, fileName, mimeType, byteSize]
+      properties:
+        assetId:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        fileName:
+          type: string
+          description: 上传文件名；用于导出打包中的产物命名
+        mimeType:
+          type: string
+          enum: [image/png, image/jpeg, image/svg+xml]
+        byteSize:
+          type: integer
+          minimum: 1
+    DiagramAssetUpload:
+      type: object
+      required: [uploadId, taskId, format, assets, expiresAt]
+      properties:
+        uploadId:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+          description: 上传批次 ID；图片导出请求以 diagramUploadId 引用
+        taskId:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        format:
+          $ref: '#/components/schemas/DiagramExportFormat'
+        assets:
+          type: array
+          items:
+            $ref: '#/components/schemas/DiagramAsset'
+        expiresAt:
+          type: string
+          format: date-time
+          description: 上传资产有效期（上传后 30 分钟）

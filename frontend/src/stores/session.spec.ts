@@ -17,7 +17,7 @@ const mockedAuth = vi.mocked(authService)
 
 const normalSession: AuthSession = {
   accessToken: 'token-user01',
-  user: { id: 'user01', accountType: 'normal', permissions: [] },
+  user: { id: '01J00000000000000000000001', username: 'user01', accountType: 'normal', permissions: [] },
 }
 
 describe('session store', () => {

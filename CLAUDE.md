@@ -1,6 +1,6 @@
 # CLAUDE.md — Agent 开发规范
 
-本文件是本仓库的 **Agent 开发行为规范**，适用于所有参与 LegalArg-Annotator 开发的 Agent 与成员。开始任何代码、测试、契约或 Spec 修改前，先阅读本文件、根目录 [`AGENTS.md`](./AGENTS.md)、[`specs/README.md`](./specs/README.md) 和本次任务对应的 Spec。
+本文件是本仓库的 **Agent 开发行为规范**，适用于所有参与 LegalArg-Annotator 开发的 Agent 与成员。开始任何代码、测试、契约或 Spec 修改前，先阅读本文件、根目录 [`AGENTS.md`](./AGENTS.md)、[`specs/README.md`](./specs/README.md)、[`logs/`](./logs/) 中本任务相关的最近开发日志和本次任务对应的 Spec；动手前检查工作区状态。
 
 - 沟通风格与表达要求以 [`AGENTS.md`](./AGENTS.md) 为准。
 - 技术选型、模块边界与运行约定以 [`architecture.md`](./architecture.md) 为准。
@@ -13,11 +13,11 @@
 
 **先判断当前是咨询还是执行指令**：用户提出疑问、意见、评价或讨论性想法时，先给出分析、判断与可选方案，**不要直接修改文件、提交或 push**；只有用户明确说“修改”“按这个做”“开始实现”“提交”等执行指令，或明确确认了你的修改提议后，才动手。若用户明确说“直接改/立即执行”，按该指令执行。该规则适用于所有任务，不因改动看起来很小而例外。
 
-1. 明确本次任务的 **Spec 编号与 AC**（例如 `specs/annotation/007-cutting-workbench.md` 的 AC-03、AC-04）。没有对应 Spec 的实质功能变更，先补写或更新 Spec，再开始实现。
-2. 阅读相关模块边界、Contract 与已有测试；不要凭记忆假设接口字段或状态。
-3. 任务涉及多个文件、多个模块或存在设计不确定性时，先写/更新 `plans/` 下的计划文件（见第 5 节）。
-4. 确认任务不越出当前 Spec 的“非目标”；如发现范围冲突，先向任务负责人说明并更新 Spec，而不是直接扩大实现。
-5. 检查工作区状态（`git status`），不要覆盖或撤销他人的未提交修改。
+1. **先读日志、确认工作区状态**：每次开发前先阅读 `logs/` 下与本任务相关的最近开发日志（至少一条相关成员的最新记录），确认上次进度、已知问题、未完成项和是否有重叠工作；再运行 `git status` 确认当前分支、未提交改动及其归属。不要覆盖或撤销他人的未提交修改。
+2. 明确本次任务的 **Spec 编号与 AC**（例如 `specs/annotation/007-cutting-workbench.md` 的 AC-03、AC-04）。没有对应 Spec 的实质功能变更，先补写或更新 Spec，再开始实现。
+3. 阅读相关模块边界、Contract 与已有测试；不要凭记忆假设接口字段或状态。
+4. 任务涉及多个文件、多个模块或存在设计不确定性时，先写/更新 `plans/` 下的计划文件（见第 5 节）。
+5. 确认任务不越出当前 Spec 的“非目标”；如发现范围冲突，先向任务负责人说明并更新 Spec，而不是直接扩大实现。
 
 ## 2. 测试驱动开发（TDD）
 
@@ -55,13 +55,13 @@
 - 每个任务从最新 `main` 创建分支；一份 Spec 原则上对应一个分支，不把无关 Spec 混在同一分支。
 - 分支命名：
 
-| 类型 | 格式 | 示例 |
-| --- | --- | --- |
-| 功能（Spec） | `feat/<Spec编号>-<slug>` | `feat/007-cutting-workbench` |
-| 缺陷修复 | `fix/<Spec编号或问题>-<slug>` | `fix/007-cut-lossless-submit` |
-| 文档/Spec | `docs/<slug>` | `docs/spec-006-draft-submit` |
-| 测试补强 | `test/<slug>` | `test/adjudication-threshold` |
-| 工程/杂项 | `chore/<slug>` | `chore/repo-init` |
+| 类型         | 格式                          | 示例                          |
+| ------------ | ----------------------------- | ----------------------------- |
+| 功能（Spec） | `feat/<Spec编号>-<slug>`      | `feat/007-cutting-workbench`  |
+| 缺陷修复     | `fix/<Spec编号或问题>-<slug>` | `fix/007-cut-lossless-submit` |
+| 文档/Spec    | `docs/<slug>`                 | `docs/spec-006-draft-submit`  |
+| 测试补强     | `test/<slug>`                 | `test/adjudication-threshold` |
+| 工程/杂项    | `chore/<slug>`                | `chore/repo-init`             |
 
 - 分支保持短生命周期；合并后删除分支。`main`、共享分支禁止强制推送或重写历史。
 - 同步 `main` 时优先在本地合并 `main` 到自己的分支；只对自己尚未共享的分支使用 rebase，且不得强推他人正在使用的分支。
@@ -207,6 +207,8 @@ logs/YYYY-MM-DD-HHMM-<成员代号>-<agent>-<slug>.md
 开始任务前：
 
 - [ ] 已读 `CLAUDE.md`、`AGENTS.md`、`specs/README.md` 与对应 Spec
+- [ ] 已读 `logs/` 下本任务相关的最近开发日志，确认上次进度、已知问题与未完成项
+- [ ] 已运行 `git status`，确认当前分支、工作区改动及其归属
 - [ ] 已判断当前是咨询/评审还是明确的执行指令；未获执行指令或方案确认前不修改文件
 - [ ] 已确认 Spec 编号、AC 和非目标
 - [ ] 需要时已更新 `plans/` 下的计划

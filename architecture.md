@@ -165,13 +165,14 @@ backend/
   - 成功：直接返回业务响应 DTO；创建类资源可用 201。
   - 错误统一 `{ "code": "...", "message": "...", "details": ... }`；401 未认证、403 无权限、404 资源不存在、409 状态冲突/重复操作、422 业务校验失败（如一致率不达标、格式非法）。
   - 分页：`page`、`pageSize`，响应 `{ items, total, page, pageSize }`。
-  - 幂等：提交、开始裁定、确认采纳等写操作携带 `requestId`，服务端 5 分钟内去重（防重复点击产生重复版本/裁定）。
+  - 幂等：`requestId` 仅对下列会重复产生业务结果的写操作强制，作为 **JSON 请求体字段**（1–128 字符，不是 header）：006 标注提交 `POST /annotations/{taskId}/{docId}/{stage}/submit`、010 开始裁定 `POST /adjudications/start` 与确认采纳 `POST /adjudications/{id}/confirm`、012 发起导出 `POST /tasks/{taskId}/exports`、015 学生提交 `POST /homework/{id}/submissions`。同一已认证用户、同一操作在 5 分钟内重放同一 `requestId` 只执行一次并返回首次成功结果（并发重放只有一个成功）。注册/登录/退出、创建任务、保存草稿、打回/取消/移交、指南发布、权限位更新和图示上传不要求该字段，依靠状态机、唯一约束、事务或覆盖语义处理重复请求。阶段 0 验收决议见 `plans/2026-12-26-stage0-acceptance.md` D-03。
 
 ### 2.6 数据与持久化
 
 **MySQL 8 + MyBatis-Plus + Flyway**。标注数据模型的核心是版本与追溯：
 
 - 实体与规则以设计文档 v1.3 §4.12 为准，主要表：`user`、`guide`、`task`、`task_member`、`document`、`document_stage`、`cutting_version`、`cutting_unit`、`annotation_version`、`annotation_slot`、`element`、`relation`、`adjudication_version`、`source_mapping`、`comment`、`export_record`、`homework`、`submission`。
+- **主键与账号（阶段 0 验收决议 D-01）**：所有业务表主键统一为 `id char(26)` ULID，外键同类型。`user.id` 是 ULID；`user.username` 是唯一的登录账号（`varchar(64)`，去除首尾空白后比较），不是主键；`user.display_name` 可空，缺省展示回退到 `username`。`guide`、`homework`、`submission` 等同样使用 ULID，不使用 `BIGINT AUTO_INCREMENT`。HTTP `AuthUser` 返回 `id`（ULID）、`username`、`displayName`、`accountType`、`permissions`；前端账号区展示 `displayName || username`。
 - **阶段状态**按任务×文书×阶段记录在 `document_stage(task_id, doc_id, stage, stage_status, stage_locked, ...)`，唯一约束 `(task_id, doc_id, stage)`；同一任务的不同文书独立推进。
 - **版本追加、不覆盖**：每次提交产生新版本；`annotation_slot` 记录每人每阶段最新有效版本；裁定版本保存完整快照与来源映射；`adjudication_version` 的草稿保存 `selections_json`、`edits_json`。
 - **并发控制**：开始裁定、确认采纳等状态迁移使用条件更新（`UPDATE document_stage ... WHERE stage_status = ...`）结合唯一约束，影响行数校验；冲突返回 409。
@@ -182,6 +183,7 @@ backend/
 - **事务边界**：创建任务、标注提交、开始裁定、确认采纳、打回/取消、导出任务创建等由应用服务 `@Transactional` 控制；领域层不自行开启事务。
 - **任务不可删除**：不为任务提供删除接口；任务完成后冻结，任务及其版本、批注、来源映射、导出记录不物理删除。测试数据使用独立测试库清理；若后续需要处置误建任务，另行评审管理员软归档/作废方案（保留数据与操作记录）。
 - **文件存储**：上传原文与导出产物保存在可配置的本地目录（环境变量 `APP_STORAGE_ROOT`，默认 `./data`），按任务/文书/导出版本分目录存放；路径记录在数据库，**不通过静态服务器直接暴露**，下载必须经后端鉴权后流式返回。选择本地目录是因为课程项目为单实例部署、无需引入对象存储；若后续需要多实例或大容量，替换为 MinIO/对象存储只需实现同一 `StorageService` 接口。`data/` 不入 Git，随数据库一起备份。
+- **图示导出上传（012）**：图片格式（PNG/JPG/SVG）由前端从当前最终裁定版本渲染并导出，先调用 `POST /tasks/{taskId}/exports/diagram-assets` 上传产物，再以返回的 `diagramUploadId` 发起同格式导出；服务端只校验、暂存、打包和记录，不重绘图形。上传资产 30 分钟内有效，仅限同任务、同格式、同参与者使用一次；JPG 由前端把渲染结果转为 JPEG，不改变服务端不重绘的约束。数据格式（XLSX/JSON）由服务端按最终快照生成，不需要上传。阶段 0 验收决议见 `plans/2026-12-26-stage0-acceptance.md` D-04。
 
 ### 2.7 工程组织
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import BrandMark from '@/components/BrandMark.vue'
 import { useSessionStore } from '@/stores/session'
@@ -10,6 +10,9 @@ const router = useRouter()
 
 const accountOpen = ref(false)
 const accountArea = ref<HTMLElement | null>(null)
+const accountLabel = computed(
+  () => session.user?.displayName?.trim() || session.user?.username || '—',
+)
 
 function closeAccountMenuOnOutside(event: PointerEvent) {
   if (!accountOpen.value) return
@@ -57,7 +60,7 @@ async function handleLogout() {
         </nav>
 
         <div ref="accountArea" class="account-area" @keydown.esc="accountOpen = false">
-          <span class="account-user" data-testid="current-user">{{ session.user?.id }}</span>
+          <span class="account-user" data-testid="current-user">{{ accountLabel }}</span>
           <span class="account-tags" aria-label="账号类型与权限位">
             <span
               v-for="tag in session.roleTags"
@@ -91,7 +94,7 @@ async function handleLogout() {
           <div v-if="accountOpen" id="account-menu" class="account-menu" role="menu" aria-label="账户菜单">
             <div class="account-menu-head">
               <span class="menu-kicker">当前账号</span>
-              <strong>{{ session.user?.id }}</strong>
+              <strong>{{ accountLabel }}</strong>
               <span class="menu-tags">{{ session.roleTags.join(' · ') }}</span>
             </div>
             <div class="account-menu-rule" aria-hidden="true"></div>
