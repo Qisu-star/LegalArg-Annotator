@@ -81,6 +81,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/users/assignable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 查询可分配为任务成员的用户
+         * @description Spec 004 的人员候选接口，由 C 的 user 模块实现，B 的 task 模块消费。
+         *     仅返回普通用户并排除系统管理员；只返回 id、username、displayName 与 expertEligible，
+         *     不返回密码等敏感信息。q 对登录账号或显示名称做包含匹配；无匹配返回空 items。
+         *     仅普通用户可调用；系统管理员返回 403。
+         */
+        get: operations["listAssignableUsers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/{taskId}/exports/diagram-assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 上传前端渲染的图示导出产物
+         * @description 仅任务参与者在任务已完成时可调用。前端从当前最终裁定版本渲染并导出 PNG/JPG/SVG
+         *     文件（单张或该文书全部分图）；服务端只校验、暂存、打包和记录，不重绘图形。
+         *     上传成功的 uploadId 在 30 分钟内有效，只能被同一任务、同一格式、同一参与者
+         *     用于创建一次图片导出；创建图片导出时 POST /tasks/{taskId}/exports 必须携带
+         *     diagramUploadId，并在创建导出时消费该上传资产。JPG 由前端将渲染结果转为 JPEG。
+         *     本操作不要求 requestId；重复上传不会重复生成导出任务。
+         */
+        post: operations["uploadDiagramAssets"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -129,10 +177,20 @@ export interface components {
         };
         AuthUser: {
             /**
-             * @description 用户 ID（登录用户名）
-             * @example user01
+             * @description 用户内部 ID（ULID）；与登录账号分离，不能直接把 ULID 当账号名称展示。
+             * @example 01JFH3Z9QK8M2T5V7W0X1Y2Z3A
              */
             id: string;
+            /**
+             * @description 登录用户名（全局唯一）；比较时去除首尾空白。
+             * @example user01
+             */
+            username: string;
+            /**
+             * @description 展示名称；可为空，空时界面回退显示 username。
+             * @example 演示教师
+             */
+            displayName?: string | null;
             /**
              * @description normal 为普通用户（含师生用户）；admin 为系统管理员。
              * @example normal
@@ -149,6 +207,64 @@ export interface components {
             /** @description 访问凭据；前端只保存在内存中，不写入 localStorage。 */
             accessToken: string;
             user: components["schemas"]["AuthUser"];
+        };
+        /**
+         * @description 幂等请求标识（JSON 请求体字段，不是 header）。仅以下操作必填：
+         *     POST /annotations/{taskId}/{docId}/{stage}/submit（006）、
+         *     POST /adjudications/start 与 POST /adjudications/{id}/confirm（010）、
+         *     POST /tasks/{taskId}/exports（012）、
+         *     POST /homework/{id}/submissions（015）。
+         *     同一已认证用户、同一操作在 5 分钟内重放相同 requestId，服务端只执行一次并返回
+         *     首次成功结果；其他写操作不要求该字段。阶段 0 验收决议见
+         *     plans/2026-12-26-stage0-acceptance.md D-03。
+         * @example 01JFH3Z9QK8M2T5V7W0X1Y2Z3B
+         */
+        RequestId: string;
+        AssignableUser: {
+            /** @description 用户 ULID */
+            id: string;
+            /** @description 登录账号 */
+            username: string;
+            /** @description 展示名称；可为空 */
+            displayName: string | null;
+            /** @description 是否具备 expert 权限位（可被指定为任务专家） */
+            expertEligible: boolean;
+        };
+        AssignableUserPage: {
+            items: components["schemas"]["AssignableUser"][];
+            total: number;
+            page: number;
+            pageSize: number;
+        };
+        /**
+         * @description 图示导出格式；JPG 由前端从渲染结果转为 JPEG 后上传，服务端不重绘。
+         * @enum {string}
+         */
+        DiagramExportFormat: "PNG" | "JPG" | "SVG";
+        DiagramAssetUploadRequest: {
+            format: components["schemas"]["DiagramExportFormat"];
+            /** @description 单张或该文书全部分图的图片文件，按导出顺序上传；格式必须与 format 一致。 */
+            files: string[];
+        };
+        DiagramAsset: {
+            assetId: string;
+            /** @description 上传文件名；用于导出打包中的产物命名 */
+            fileName: string;
+            /** @enum {string} */
+            mimeType: "image/png" | "image/jpeg" | "image/svg+xml";
+            byteSize: number;
+        };
+        DiagramAssetUpload: {
+            /** @description 上传批次 ID；图片导出请求以 diagramUploadId 引用 */
+            uploadId: string;
+            taskId: string;
+            format: components["schemas"]["DiagramExportFormat"];
+            assets: components["schemas"]["DiagramAsset"][];
+            /**
+             * Format: date-time
+             * @description 上传资产有效期（上传后 30 分钟）
+             */
+            expiresAt: string;
         };
     };
     responses: never;
@@ -281,6 +397,130 @@ export interface operations {
             };
             /** @description 未认证（UNAUTHENTICATED） */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listAssignableUsers: {
+        parameters: {
+            query?: {
+                /** @description 登录账号或显示名称的包含匹配关键字 */
+                q?: string;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 可分配用户分页列表 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssignableUserPage"];
+                };
+            };
+            /** @description 未认证（UNAUTHENTICATED） */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 无权限（FORBIDDEN）；系统管理员不可调用 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 查询参数非法（VALIDATION_FAILED） */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    uploadDiagramAssets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 任务 ULID */
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["DiagramAssetUploadRequest"];
+            };
+        };
+        responses: {
+            /** @description 上传成功；返回有效期内可用的图示导出资产 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiagramAssetUpload"];
+                };
+            };
+            /** @description 未认证（UNAUTHENTICATED） */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 非任务参与者或系统管理员（FORBIDDEN） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 任务不存在（NOT_FOUND） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 任务未完成（TASK_NOT_COMPLETED） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 图示格式、文件或字段非法（VALIDATION_FAILED） */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

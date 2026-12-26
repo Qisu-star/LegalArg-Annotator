@@ -271,14 +271,14 @@ function fillDemoAccount(id: string) {
           <div class="demo-grid">
             <button
               v-for="account in DEMO_ACCOUNTS"
-              :key="account.id"
+              :key="account.username"
               type="button"
               class="demo-account"
               :title="account.hint"
-              @click="fillDemoAccount(account.id)"
+              @click="fillDemoAccount(account.username)"
             >
               <strong>{{ account.label }}</strong>
-              <span>{{ account.id }}</span>
+              <span>{{ account.username }}</span>
             </button>
           </div>
         </section>

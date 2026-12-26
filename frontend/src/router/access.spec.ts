@@ -2,16 +2,18 @@ import { describe, expect, it } from 'vitest'
 import type { AuthUser } from '@/api/types'
 import { canAccess, defaultPathFor, getNavItems, roleTagsFor } from './access'
 
-const normal: AuthUser = { id: 'user01', accountType: 'normal', permissions: [] }
-const teacher: AuthUser = { id: 'teacher01', accountType: 'normal', permissions: ['teacher'] }
-const student: AuthUser = { id: 'student01', accountType: 'normal', permissions: ['student'] }
-const expert: AuthUser = { id: 'expert01', accountType: 'normal', permissions: ['expert'] }
+const ulid = (n: number) => `01J${'0'.repeat(22)}${n}`
+const normal: AuthUser = { id: ulid(1), username: 'user01', accountType: 'normal', permissions: [] }
+const teacher: AuthUser = { id: ulid(2), username: 'teacher01', accountType: 'normal', permissions: ['teacher'] }
+const student: AuthUser = { id: ulid(3), username: 'student01', accountType: 'normal', permissions: ['student'] }
+const expert: AuthUser = { id: ulid(4), username: 'expert01', accountType: 'normal', permissions: ['expert'] }
 const teacherExpert: AuthUser = {
-  id: 'teacher02',
+  id: ulid(5),
+  username: 'teacher02',
   accountType: 'normal',
   permissions: ['teacher', 'expert'],
 }
-const admin: AuthUser = { id: 'admin', accountType: 'admin', permissions: [] }
+const admin: AuthUser = { id: ulid(6), username: 'admin', accountType: 'admin', permissions: [] }
 
 describe('navigation access rules', () => {
   it('普通用户只有我的任务与指南列表', () => {

@@ -55,11 +55,11 @@
 
 ## Contract 约定
 
-- **HTTP 基地址统一为 `/api`**；本目录 Spec 的 `Contract 影响` 中列出的路径为相对业务路径（如 `POST /tasks` 对应请求 `/api/tasks`），与设计文档附录 A 保持一致。`contracts/openapi.yaml` 尚未创建；本批 Spec 的实现应与其**同批创建或更新**，字段、Schema 与错误体以 OpenAPI 为权威。
+- **HTTP 基地址统一为 `/api`**；本目录 Spec 的 `Contract 影响` 中列出的路径为相对业务路径（如 `POST /tasks` 对应请求 `/api/tasks`），与设计文档附录 A 保持一致。`contracts/openapi.yaml` 已建立；当前包含健康检查、001 认证、004 的 `GET /users/assignable` 与 012 的图示上传接口；其余 Spec 的实现应与其**同批更新**，字段、Schema 与错误体以 OpenAPI 为权威。
 - 若后续 Spec 与设计文档附录 A 的路径或语义不一致，先在 Contract 评审中确认，再同步修订设计文档；不得以某一方当前代码为默认答案。
 - 认证：需要登录的接口在未认证时返回 `401`；已认证但无权限返回 `403`；资源不存在返回 `404`；状态冲突/并发冲突返回 `409`；输入或业务校验失败返回 `422`。错误体统一为 `{ "code": "...", "message": "...", "details": ... }`（`details` 可为空）。
 - 列表响应统一为 `{ items, total, page, pageSize }`（除非单个 Spec 另有说明）；空结果返回 `200` 和空 `items`，不返回 `404` 或 `500`。
-- 写操作中的 `requestId` 幂等约定沿用设计文档；各 Spec 在涉及重复提交、开始裁定、确认采纳时引用该约定。
+- `requestId` 幂等字段仅对以下写操作强制，且作为 **JSON 请求体字段**（1–128 字符，不是 header）：006 的 `POST /annotations/{taskId}/{docId}/{stage}/submit`、010 的 `POST /adjudications/start` 与 `POST /adjudications/{id}/confirm`、012 的 `POST /tasks/{taskId}/exports`、015 的 `POST /homework/{id}/submissions`。同一已认证用户、同一操作在 5 分钟内重放同一 `requestId` 只执行一次并返回首次成功结果；其他写操作不要求该字段（阶段 0 验收决议 D-03，见 `plans/2026-12-26-stage0-acceptance.md`）。
 
 ## 权限与可见性速查
 

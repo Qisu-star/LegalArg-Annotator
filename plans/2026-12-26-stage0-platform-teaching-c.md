@@ -12,6 +12,8 @@
   - [016 作业统计（提交人数与正确率）](../specs/teaching/016-homework-statistics.md)（后端 + 前端接线：C）
 - 依据：开发工作文档 §2.2 / §3.2（阶段 0 的 C 职责）、`architecture.md` §2.4 / §2.6、`contracts/openapi.yaml` 现状。
 
+> **阶段 0 验收注记（2026-12-26，A）**：本计划的阶段 0 文档 / 骨架交付已通过验收，验收记录见 [`plans/2026-12-26-stage0-acceptance.md`](./2026-12-26-stage0-acceptance.md)。其中第 3 节的主键 / 账号方案以该决议 D-01 / D-02 为准：`user.id`、`guide.id`、`homework.id`、`submission.id` 等统一为 `char(26)` ULID；`username` 改为唯一登录账号而非主键，`display_name` 仍可空；`GET /users/assignable` 由 C 的 user 模块实现。C 在开始 001/002/003/014/015 的迁移前，须先按该决议修订本节及其表 / 接口引用；其余未决项按对应 Spec 开工前评审。
+
 ## 目标与范围
 
 阶段 0 由 C 完成：阅读 Spec 001–003、014–016，输出认证、用户、指南、教学四个模块的**模块骨架、数据表 / 迁移草案与接口清单**，并为阶段 1 的 001 认证后端与 002 / 003 页面接线做好准备；复用 A 的 UI 规范与公共组件，不重复实现设计系统。
