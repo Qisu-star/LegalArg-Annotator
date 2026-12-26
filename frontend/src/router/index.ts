@@ -1,6 +1,11 @@
 import { createRouter, createWebHistory, type RouteRecordRaw, type RouterHistory } from 'vue-router'
 import AppShell from '@/components/AppShell.vue'
 import AuthView from '@/views/AuthView.vue'
+import GuideManagementView from '@/views/GuideManagementView.vue'
+import MyTasksView from '@/views/MyTasksView.vue'
+import TaskCreationView from '@/views/TaskCreationView.vue'
+import TaskManagementView from '@/views/TaskManagementView.vue'
+import UserManagementView from '@/views/UserManagementView.vue'
 import WorkspacePlaceholder from '@/views/WorkspacePlaceholder.vue'
 import { useSessionStore } from '@/stores/session'
 import { canAccess, type AccessRule } from './access'
@@ -39,34 +44,41 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'my-tasks',
         name: 'my-tasks',
-        component: WorkspacePlaceholder,
+        component: MyTasksView,
         meta: {
           access: 'normal',
           title: '我的任务',
           description: '查看本人参与的任务、我的角色与下一步入口。',
-          nextSpec: 'Spec 005 · 我的任务',
+        },
+      },
+      {
+        path: 'tasks/new',
+        name: 'task-create',
+        component: TaskCreationView,
+        meta: {
+          access: 'normal',
+          title: '创建标注任务',
+          description: '选择指南与文书、确认裁判理由范围、分配人员并创建任务。',
         },
       },
       {
         path: 'tasks',
         name: 'tasks',
-        component: WorkspacePlaceholder,
+        component: TaskManagementView,
         meta: {
           access: 'admin',
           title: '任务管理',
           description: '系统管理员查看全部任务元数据与导出记录摘要，不查看任务内容。',
-          nextSpec: 'Spec 005 · 管理员任务管理',
         },
       },
       {
         path: 'guides',
         name: 'guides',
-        component: WorkspacePlaceholder,
+        component: GuideManagementView,
         meta: {
           access: 'any',
           title: '指南列表',
           description: '查看平台已发布的指南与版本，选择任务所用的指南。',
-          nextSpec: 'Spec 003 · 指南管理',
         },
       },
       {
@@ -83,12 +95,11 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'users',
         name: 'users',
-        component: WorkspacePlaceholder,
+        component: UserManagementView,
         meta: {
           access: 'admin',
           title: '用户管理',
           description: '系统管理员查看全体用户并管理学生、教师、专家权限位。',
-          nextSpec: 'Spec 002 · 用户与权限位管理',
         },
       },
     ],

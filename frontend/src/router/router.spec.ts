@@ -40,6 +40,9 @@ describe('路由守卫（Spec 001 AC-04–07、AC-10）', () => {
     await router.push('/guides')
     expect(router.currentRoute.value.path).toBe('/guides')
 
+    await router.push('/tasks/new')
+    expect(router.currentRoute.value.path).toBe('/tasks/new')
+
     await router.push('/tasks')
     expect(router.currentRoute.value.path).toBe('/my-tasks')
     expect(router.currentRoute.value.query.accessDenied).toBe('1')
@@ -86,6 +89,10 @@ describe('路由守卫（Spec 001 AC-04–07、AC-10）', () => {
 
     await router.push('/users')
     expect(router.currentRoute.value.path).toBe('/users')
+
+    await router.push('/tasks/new')
+    expect(router.currentRoute.value.path).toBe('/tasks')
+    expect(router.currentRoute.value.query.accessDenied).toBe('1')
 
     await router.push('/my-tasks')
     expect(router.currentRoute.value.path).toBe('/tasks')
