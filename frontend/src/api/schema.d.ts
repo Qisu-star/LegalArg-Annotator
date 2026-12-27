@@ -104,6 +104,116 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 管理员用户列表
+         * @description 返回全部用户摘要；仅系统管理员可调用，无用户时返回空数组。
+         */
+        get: operations["listAdminUsers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/{id}/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 用户 ULID */
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * 设置或撤销用户权限位
+         * @description 管理员按互斥规则设置普通用户权限位；管理员账号不可变更；原子更新。
+         */
+        patch: operations["updateUserTags"];
+        trace?: never;
+    };
+    "/guides/extract": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 提取指南候选标签体系
+         * @description 根据指南文本产出候选标签体系，供管理员核对调整；仅系统管理员可调用。
+         */
+        post: operations["extractGuide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/guides": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 指南列表
+         * @description 登录用户查看已发布指南摘要；无指南时返回空数组。
+         */
+        get: operations["listGuides"];
+        put?: never;
+        /**
+         * 发布指南
+         * @description 管理员原子发布指南；名称、版本号、全文或标签体系任一为空返回 422。
+         */
+        post: operations["publishGuide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/guides/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 指南 ULID */
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * 指南详情
+         * @description 登录用户查看指南全文与标签体系；不返回可下载文件地址。
+         */
+        get: operations["getGuide"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tasks/{taskId}/exports/diagram-assets": {
         parameters: {
             query?: never;
@@ -235,6 +345,82 @@ export interface components {
             total: number;
             page: number;
             pageSize: number;
+        };
+        AdminUserSummary: {
+            /** @description 用户 ULID */
+            id: string;
+            /** @description 登录账号 */
+            username: string;
+            /** @description 展示名称；可为空 */
+            displayName?: string | null;
+            /**
+             * @description normal 为普通用户；admin 为系统管理员。
+             * @enum {string}
+             */
+            accountType: "normal" | "admin";
+            /** @description 当前权限位集合 */
+            permissions: components["schemas"]["PermissionBit"][];
+            /**
+             * Format: date-time
+             * @description 注册时间
+             */
+            createdAt: string;
+        };
+        UpdateTagsRequest: {
+            /** @description 目标权限位集合；允许空集、student、teacher、expert、teacher+expert。 */
+            permissions: components["schemas"]["PermissionBit"][];
+        };
+        GuideSummary: {
+            /** @description 指南 ULID */
+            id: string;
+            /** @description 指南名称 */
+            name: string;
+            /** @description 版本号 */
+            version: string;
+            /** @description 是否已被任务引用 */
+            used: boolean;
+            /** @description 发布人登录账号 */
+            createdBy: string;
+            /**
+             * Format: date-time
+             * @description 发布时间
+             */
+            createdAt: string;
+            /** @description 全文摘要；列表不返回全文 */
+            summary: string;
+        };
+        GuideDetail: {
+            /** @description 指南 ULID */
+            id: string;
+            name: string;
+            version: string;
+            used: boolean;
+            createdBy: string;
+            /** Format: date-time */
+            createdAt: string;
+            summary: string;
+            /** @description 指南全文 */
+            content: string;
+            /** @description 标签体系 */
+            tags: string[];
+        };
+        ExtractGuideRequest: {
+            /** @description 指南文本 */
+            content: string;
+        };
+        ExtractGuideResponse: {
+            /** @description 候选标签体系 */
+            tags: string[];
+        };
+        PublishGuideRequest: {
+            name: string;
+            version: string;
+            /** @description 指南全文 */
+            content: string;
+            /** @description 发布时的最终标签体系 */
+            tags: string[];
+            /** @description 源文件名；不持久化文件地址 */
+            sourceFileName?: string | null;
         };
         /**
          * @description 图示导出格式；JPG 由前端从渲染结果转为 JPEG 后上传，服务端不重绘。
@@ -449,6 +635,279 @@ export interface operations {
             };
             /** @description 查询参数非法（VALIDATION_FAILED） */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listAdminUsers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 用户列表 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserSummary"][];
+                };
+            };
+            /** @description 未认证（UNAUTHENTICATED） */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 无权限（FORBIDDEN） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    updateUserTags: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 用户 ULID */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateTagsRequest"];
+            };
+        };
+        responses: {
+            /** @description 更新成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserSummary"];
+                };
+            };
+            /** @description 未认证（UNAUTHENTICATED） */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 无权限（FORBIDDEN） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 用户不存在（NOT_FOUND） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 权限位组合非法（VALIDATION_FAILED） */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    extractGuide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtractGuideRequest"];
+            };
+        };
+        responses: {
+            /** @description 候选标签体系 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtractGuideResponse"];
+                };
+            };
+            /** @description 未认证（UNAUTHENTICATED） */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 无权限（FORBIDDEN） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 文本为空或无法解析（VALIDATION_FAILED） */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    publishGuide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublishGuideRequest"];
+            };
+        };
+        responses: {
+            /** @description 已发布 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuideDetail"];
+                };
+            };
+            /** @description 未认证（UNAUTHENTICATED） */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 无权限（FORBIDDEN） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 字段非法（VALIDATION_FAILED） */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listGuides: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 指南摘要列表 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuideSummary"][];
+                };
+            };
+            /** @description 未认证（UNAUTHENTICATED） */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getGuide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 指南 ULID */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 指南详情 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuideDetail"];
+                };
+            };
+            /** @description 未认证（UNAUTHENTICATED） */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 指南不存在（NOT_FOUND） */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
