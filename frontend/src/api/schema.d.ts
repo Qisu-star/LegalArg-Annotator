@@ -128,10 +128,7 @@ export interface paths {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                /** @description 用户 ULID */
-                id: string;
-            };
+            path?: never;
             cookie?: never;
         };
         get?: never;
@@ -195,10 +192,7 @@ export interface paths {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                /** @description 指南 ULID */
-                id: string;
-            };
+            path?: never;
             cookie?: never;
         };
         /**
@@ -390,7 +384,6 @@ export interface components {
             summary: string;
         };
         GuideDetail: {
-            /** @description 指南 ULID */
             id: string;
             name: string;
             version: string;
@@ -796,6 +789,35 @@ export interface operations {
             };
         };
     };
+    listGuides: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 指南摘要列表 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuideSummary"][];
+                };
+            };
+            /** @description 未认证（UNAUTHENTICATED） */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     publishGuide: {
         parameters: {
             query?: never;
@@ -838,35 +860,6 @@ export interface operations {
             };
             /** @description 字段非法（VALIDATION_FAILED） */
             422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    listGuides: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description 指南摘要列表 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GuideSummary"][];
-                };
-            };
-            /** @description 未认证（UNAUTHENTICATED） */
-            401: {
                 headers: {
                     [name: string]: unknown;
                 };

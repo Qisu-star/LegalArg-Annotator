@@ -94,10 +94,10 @@ class UserAdminServiceTest {
         when(userRepository.selectById("1")).thenReturn(user("1", "normal", "teacher,expert"));
 
         ApiException exception = assertThrows(ApiException.class,
-                () -> service.updateTags("1", new UpdateTagsRequest(List.of("student")), ADMIN));
+                () -> service.updateTags("1", new UpdateTagsRequest(List.of("student", "teacher")), ADMIN));
 
         assertEquals("VALIDATION_FAILED", exception.getCode());
-        verify(userRepository, never()).updateById(any());
+        verify(userRepository, never()).updateById(any(User.class));
     }
 
     @Test

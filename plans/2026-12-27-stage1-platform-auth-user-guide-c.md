@@ -164,16 +164,16 @@ modules/guide/{controller,application,domain,repository,dto,entity}
 
 - [x] 阅读 001/002/003 最新 Spec、契约、现有后端骨架与前端模板；对齐 D-01/D-02/D-03/D-05。
 - [x] 输出阶段 1 计划与契约缺口清单（本文件）。
-- [x] 契约补 002/003 operation 与 Schema（C 起草，提交 A 评审）；本机无网络/工具链，`schema.d.ts` 手动同步（等价 `pnpm gen:api` 输出）。
+- [x] 契约补 002/003 operation 与 Schema（C 起草，提交 A 评审）；`frontend/src/api/schema.d.ts` 已用 `pnpm gen:api` 生成并校验。
 - [x] 001：用户实体/仓储、密码哈希、JWT 签发与过滤器、认证接口与测试。
 - [x] 002：权限位领域规则、管理员列表/更新接口与测试；`UserManagementView` 接线。
 - [x] 003：指南实体/仓储、提取/发布/列表/详情接口与测试；`GuideManagementView` 接线。
-- [ ] 补全工具链后跑 `mvn test`、`pnpm test`、`pnpm build`，回填 Spec 验证映射与日志（本机缺 java/mvn 且无网络，见第 8 节，当前未运行）。
+- [x] 跑 `mvn test`（37 tests 通过）、`pnpm test`（11 文件 44 条通过）、`pnpm build`（通过）、`pnpm gen:api`（schema 已按生成结果更新）；结果已回填日志与 PR 描述。
 
 ## 10. 进度与结果
 
 - 已完成：阶段 1 C 侧 001/002/003 后端实现、契约补充、前端 002/003 接线、Flyway V2/V3、测试与日志。
-- 未验证：后端 `mvn test`、前端 `pnpm test`/`pnpm build` 均未运行（工具链缺失 + 无网络，见第 8 节）。
+- 已验证：后端 `mvn test` 37 tests 全部通过（JDK 17.0.21.1 + Maven 3.9.9）；前端 `pnpm test` 11 文件 44 条通过、`pnpm build` 通过；`pnpm gen:api` 重新生成的 `schema.d.ts` 已提交。受限沙箱运行 Mockito 需 `-Djdk.attach.allowAttachSelf=true`。Spec 验证映射的人工验收项仍待走查。
 - 遗留：第 7 节待确认项评审；014–016 留待阶段 3/4；契约与实现待 A 评审确认。
 
 ## 11. 落地口径（2026-12-27 已实现，提交 A 评审）
