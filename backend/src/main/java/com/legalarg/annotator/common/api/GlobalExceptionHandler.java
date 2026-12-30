@@ -4,12 +4,19 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    @ExceptionHandler(ApiException.class)
+    public ResponseEntity<ApiError> handleApiException(ApiException exception) {
+        return ResponseEntity.status(exception.getStatus())
+                .body(new ApiError(exception.getCode(), exception.getMessage()));
+    }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiError> handleValidation(MethodArgumentNotValidException exception) {
@@ -21,6 +28,12 @@ public class GlobalExceptionHandler {
                 .toList());
         return ResponseEntity.unprocessableEntity()
                 .body(new ApiError("VALIDATION_FAILED", "请求参数校验失败", details));
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiError> handleUnreadable(HttpMessageNotReadableException exception) {
+        return ResponseEntity.unprocessableEntity()
+                .body(new ApiError("VALIDATION_FAILED", "请求体格式非法"));
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

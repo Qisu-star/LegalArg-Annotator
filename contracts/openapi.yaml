@@ -17,6 +17,8 @@ tags:
     description: 用户查询与任务人员候选
   - name: exports
     description: 任务结果、图示上传与导出
+  - name: guides
+    description: 指南提取、发布、列表与详情
 paths:
   /health:
     get:
@@ -167,6 +169,223 @@ paths:
                 $ref: '#/components/schemas/ApiError'
         '422':
           description: 查询参数非法（VALIDATION_FAILED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /users:
+    get:
+      tags: [users]
+      operationId: listAdminUsers
+      summary: 管理员用户列表
+      description: 返回全部用户摘要；仅系统管理员可调用，无用户时返回空数组。
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 用户列表
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AdminUserSummary'
+        '401':
+          description: 未认证（UNAUTHENTICATED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 无权限（FORBIDDEN）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /users/{id}/tags:
+    patch:
+      tags: [users]
+      operationId: updateUserTags
+      summary: 设置或撤销用户权限位
+      description: 管理员按互斥规则设置普通用户权限位；管理员账号不可变更；原子更新。
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+          description: 用户 ULID
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateTagsRequest'
+      responses:
+        '200':
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserSummary'
+        '401':
+          description: 未认证（UNAUTHENTICATED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 无权限（FORBIDDEN）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: 用户不存在（NOT_FOUND）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: 权限位组合非法（VALIDATION_FAILED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /guides/extract:
+    post:
+      tags: [guides]
+      operationId: extractGuide
+      summary: 提取指南候选标签体系
+      description: 根据指南文本产出候选标签体系，供管理员核对调整；仅系统管理员可调用。
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExtractGuideRequest'
+      responses:
+        '200':
+          description: 候选标签体系
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExtractGuideResponse'
+        '401':
+          description: 未认证（UNAUTHENTICATED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 无权限（FORBIDDEN）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: 文本为空或无法解析（VALIDATION_FAILED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /guides:
+    post:
+      tags: [guides]
+      operationId: publishGuide
+      summary: 发布指南
+      description: 管理员原子发布指南；名称、版本号、全文或标签体系任一为空返回 422。
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublishGuideRequest'
+      responses:
+        '201':
+          description: 已发布
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuideDetail'
+        '401':
+          description: 未认证（UNAUTHENTICATED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 无权限（FORBIDDEN）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: 字段非法（VALIDATION_FAILED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+    get:
+      tags: [guides]
+      operationId: listGuides
+      summary: 指南列表
+      description: 登录用户查看已发布指南摘要；无指南时返回空数组。
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 指南摘要列表
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/GuideSummary'
+        '401':
+          description: 未认证（UNAUTHENTICATED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /guides/{id}:
+    get:
+      tags: [guides]
+      operationId: getGuide
+      summary: 指南详情
+      description: 登录用户查看指南全文与标签体系；不返回可下载文件地址。
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+          description: 指南 ULID
+      responses:
+        '200':
+          description: 指南详情
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuideDetail'
+        '401':
+          description: 未认证（UNAUTHENTICATED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: 指南不存在（NOT_FOUND）
           content:
             application/json:
               schema:
@@ -396,6 +615,153 @@ components:
         pageSize:
           type: integer
           minimum: 1
+    AdminUserSummary:
+      type: object
+      required: [id, username, accountType, permissions, createdAt]
+      properties:
+        id:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+          description: 用户 ULID
+        username:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: 登录账号
+        displayName:
+          type: string
+          maxLength: 64
+          nullable: true
+          description: 展示名称；可为空
+        accountType:
+          type: string
+          enum: [normal, admin]
+          description: normal 为普通用户；admin 为系统管理员。
+        permissions:
+          type: array
+          items:
+            $ref: '#/components/schemas/PermissionBit'
+          uniqueItems: true
+          description: 当前权限位集合
+        createdAt:
+          type: string
+          format: date-time
+          description: 注册时间
+    UpdateTagsRequest:
+      type: object
+      required: [permissions]
+      properties:
+        permissions:
+          type: array
+          items:
+            $ref: '#/components/schemas/PermissionBit'
+          uniqueItems: true
+          description: 目标权限位集合；允许空集、student、teacher、expert、teacher+expert。
+    GuideSummary:
+      type: object
+      required: [id, name, version, used, createdBy, createdAt, summary]
+      properties:
+        id:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+          description: 指南 ULID
+        name:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: 指南名称
+        version:
+          type: string
+          minLength: 1
+          maxLength: 32
+          description: 版本号
+        used:
+          type: boolean
+          description: 是否已被任务引用
+        createdBy:
+          type: string
+          description: 发布人登录账号
+        createdAt:
+          type: string
+          format: date-time
+          description: 发布时间
+        summary:
+          type: string
+          description: 全文摘要；列表不返回全文
+    GuideDetail:
+      type: object
+      required: [id, name, version, used, createdBy, createdAt, summary, content, tags]
+      properties:
+        id:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 128
+        version:
+          type: string
+          minLength: 1
+          maxLength: 32
+        used:
+          type: boolean
+        createdBy:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        summary:
+          type: string
+        content:
+          type: string
+          description: 指南全文
+        tags:
+          type: array
+          items:
+            type: string
+          description: 标签体系
+    ExtractGuideRequest:
+      type: object
+      required: [content]
+      properties:
+        content:
+          type: string
+          minLength: 1
+          description: 指南文本
+    ExtractGuideResponse:
+      type: object
+      required: [tags]
+      properties:
+        tags:
+          type: array
+          items:
+            type: string
+          description: 候选标签体系
+    PublishGuideRequest:
+      type: object
+      required: [name, version, content, tags]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 128
+        version:
+          type: string
+          minLength: 1
+          maxLength: 32
+        content:
+          type: string
+          minLength: 1
+          description: 指南全文
+        tags:
+          type: array
+          items:
+            type: string
+          description: 发布时的最终标签体系
+        sourceFileName:
+          type: string
+          nullable: true
+          description: 源文件名；不持久化文件地址
     DiagramExportFormat:
       type: string
       enum: [PNG, JPG, SVG]

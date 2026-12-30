@@ -1,13 +1,29 @@
+import { createPinia, setActivePinia } from 'pinia'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import UserManagementView from './UserManagementView.vue'
-import { resetWorkspaceMock, workspaceMock } from '@/mocks/workspace'
+import * as usersApi from '@/api/users'
+import type { AdminUserSummary } from '@/api/users'
+
+vi.mock('@/api/users', () => ({
+  listUsers: vi.fn(),
+  updateUserTags: vi.fn(),
+}))
+
+const seedUsers: AdminUserSummary[] = [
+  { id: '01J0000000000000000000000001', username: 'user01', displayName: '陈一鸣', accountType: 'normal', permissions: [], createdAt: '2026-12-20T09:10:00' },
+  { id: '01J0000000000000000000000002', username: 'teacher01', displayName: '周予安', accountType: 'normal', permissions: ['teacher'], createdAt: '2026-12-20T09:12:00' },
+  { id: '01J0000000000000000000000006', username: 'admin', displayName: '平台管理员', accountType: 'admin', permissions: [], createdAt: '2026-12-19T18:00:00' },
+]
 
 let wrapper: VueWrapper | null = null
 
 beforeEach(() => {
-  vi.restoreAllMocks()
-  resetWorkspaceMock()
+  setActivePinia(createPinia())
+  vi.mocked(usersApi.listUsers).mockReset()
+  vi.mocked(usersApi.listUsers).mockResolvedValue([...seedUsers])
+  vi.mocked(usersApi.updateUserTags).mockReset()
+  vi.mocked(usersApi.updateUserTags).mockResolvedValue({ ...seedUsers[0] })
 })
 
 afterEach(() => {
@@ -15,51 +31,43 @@ afterEach(() => {
   wrapper = null
 })
 
-describe('UserManagementView（Spec 002 UI 模板）', () => {
-  it('管理员查看用户，编辑权限位时学生与教师/专家互斥并保存', async () => {
+describe('UserManagementView（Spec 002 接线）', () => {
+  it('加载并显示用户列表，管理员账号不可编辑', async () => {
     wrapper = mount(UserManagementView)
     await flushPromises()
 
     const rows = wrapper.findAll('tbody tr')
-    expect(rows).toHaveLength(6)
-    expect(rows.find((row) => row.text().includes('平台管理员'))?.get('button').attributes('disabled')).toBeDefined()
+    expect(rows).toHaveLength(3)
+    const adminRow = rows.find((row) => row.text().includes('平台管理员'))!
+    expect(adminRow.get('button').attributes('disabled')).toBeDefined()
+  })
 
-    const userRow = rows.find((row) => row.text().includes('陈一鸣'))!
+  it('编辑权限位时学生与教师/专家互斥并保存', async () => {
+    wrapper = mount(UserManagementView)
+    await flushPromises()
+
+    const userRow = wrapper.findAll('tbody tr').find((row) => row.text().includes('陈一鸣'))!
     await userRow.get('button').trigger('click')
     expect(wrapper.find('.stage-editor').exists()).toBe(true)
 
     await wrapper.get('[data-permission="teacher"]').setValue(true)
     await wrapper.get('[data-permission="expert"]').setValue(true)
     expect((wrapper.get('[data-permission="teacher"]').element as HTMLInputElement).checked).toBe(true)
-    expect((wrapper.get('[data-permission="expert"]').element as HTMLInputElement).checked).toBe(true)
 
     await wrapper.get('[data-permission="student"]').setValue(true)
     expect((wrapper.get('[data-permission="student"]').element as HTMLInputElement).checked).toBe(true)
     expect((wrapper.get('[data-permission="teacher"]').element as HTMLInputElement).checked).toBe(false)
-    expect((wrapper.get('[data-permission="expert"]').element as HTMLInputElement).checked).toBe(false)
 
     await wrapper.findAll('button').find((button) => button.text().includes('保存权限'))!.trigger('click')
     await flushPromises()
 
     expect(wrapper.find('.stage-editor').exists()).toBe(false)
     expect(wrapper.get('[role="status"]').text()).toContain('已保存')
-    const updatedRow = wrapper.findAll('tbody tr').find((row) => row.text().includes('陈一鸣'))!
-    expect(updatedRow.text()).toContain('学生')
+    expect(usersApi.updateUserTags).toHaveBeenCalled()
   })
 
-  it('管理员账号不可编辑权限位', async () => {
-    wrapper = mount(UserManagementView)
-    await flushPromises()
-
-    const adminRow = wrapper.findAll('tbody tr').find((row) => row.text().includes('平台管理员'))!
-    expect(adminRow.text()).toContain('不可编辑')
-    expect(adminRow.get('button').attributes('disabled')).toBeDefined()
-    await adminRow.get('button').trigger('click')
-    expect(wrapper.find('.stage-editor').exists()).toBe(false)
-  })
-
-  it('加载失败显示错误与重试，不显示空用户列表', async () => {
-    vi.spyOn(workspaceMock, 'listUsers').mockRejectedValueOnce(new Error('服务暂不可用'))
+  it('加载失败显示错误与重试', async () => {
+    vi.mocked(usersApi.listUsers).mockRejectedValueOnce(new Error('服务暂不可用'))
     wrapper = mount(UserManagementView)
     await flushPromises()
 

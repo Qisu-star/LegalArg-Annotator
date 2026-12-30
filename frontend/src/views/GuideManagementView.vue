@@ -1,15 +1,13 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import PageState from '@/components/PageState.vue'
-import { workspaceMock, type GuideItem } from '@/mocks/workspace'
+import { useGuideStore } from '@/stores/guide'
 import { useSessionStore } from '@/stores/session'
 
 const session = useSessionStore()
+const guideStore = useGuideStore()
 const isAdmin = computed(() => session.user?.accountType === 'admin')
 
-const guides = ref<GuideItem[]>([])
-const state = ref<'loading' | 'ready' | 'error'>('loading')
-const errorMessage = ref('')
 const selectedId = ref<string | null>(null)
 const notice = ref('')
 
@@ -23,21 +21,16 @@ const extracting = ref(false)
 const publishing = ref(false)
 const importError = ref('')
 
-const selectedGuide = computed(() => guides.value.find((guide) => guide.id === selectedId.value) || null)
+const selectedGuide = computed(() => guideStore.detailFor(selectedId.value))
 
-async function loadGuides() {
-  state.value = 'loading'
-  try {
-    guides.value = await workspaceMock.listGuides()
-    selectedId.value = guides.value[0]?.id ?? null
-    state.value = 'ready'
-  } catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : '无法加载指南，请稍后重试'
-    state.value = 'error'
-  }
-}
+watch(selectedId, (id) => {
+  if (id) guideStore.loadDetail(id)
+})
 
-onMounted(loadGuides)
+onMounted(async () => {
+  await guideStore.loadGuides()
+  selectedId.value = guideStore.guides[0]?.id ?? null
+})
 
 function openImport() {
   showImport.value = true
@@ -75,7 +68,7 @@ async function extractTags() {
   }
   extracting.value = true
   try {
-    const candidates = await workspaceMock.extractGuideTags(importContent.value)
+    const candidates = await guideStore.extractTags(importContent.value)
     importTags.value = candidates.join('\n')
   } catch (error) {
     importError.value = error instanceof Error ? error.message : '标签提取失败，请稍后重试'
@@ -96,14 +89,13 @@ async function publish() {
   }
   publishing.value = true
   try {
-    const created = await workspaceMock.publishGuide({
+    const created = await guideStore.publish({
       name: importName.value,
       version: importVersion.value,
       content: importContent.value,
       tags,
       sourceFileName: importFileName.value || undefined,
     })
-    guides.value = [created, ...guides.value]
     selectedId.value = created.id
     notice.value = `已发布《${created.name}》${created.version}。`
     closeImport()
@@ -176,16 +168,16 @@ async function publish() {
       </div>
     </section>
 
-    <PageState v-if="state === 'loading'" kind="loading" title="正在加载指南列表…" />
+    <PageState v-if="guideStore.state === 'loading'" kind="loading" title="正在加载指南列表…" />
     <PageState
-      v-else-if="state === 'error'"
+      v-else-if="guideStore.state === 'error'"
       kind="error"
       title="指南加载失败"
-      :description="errorMessage"
-      @retry="loadGuides"
+      :description="guideStore.errorMessage"
+      @retry="guideStore.loadGuides"
     />
     <PageState
-      v-else-if="!guides.length"
+      v-else-if="!guideStore.guides.length"
       kind="empty"
       title="暂无指南"
       description="管理员发布指南后，所有登录用户都可以在这里查看全文与标签体系。"
@@ -194,7 +186,7 @@ async function publish() {
     <div v-else class="guide-layout">
       <nav class="guide-list" aria-label="已发布指南">
         <button
-          v-for="guide in guides"
+          v-for="guide in guideStore.guides"
           :key="guide.id"
           type="button"
           class="guide-list-item"
@@ -240,6 +232,14 @@ async function publish() {
         </section>
         <p v-if="selectedGuide.used" class="stage-hint">该指南已被任务引用，当前页面仅提供只读查看，不提供修改、删除或下载入口。</p>
       </article>
+      <div v-else class="guide-detail">
+        <PageState
+          v-if="guideStore.detailLoading"
+          kind="loading"
+          title="正在加载指南详情…"
+        />
+        <PageState v-else kind="empty" title="选择一份指南" description="在左侧选择指南以查看全文与标签体系。" />
+      </div>
     </div>
   </section>
 </template>

@@ -1,48 +1,33 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import PageState from '@/components/PageState.vue'
-import {
-  workspaceMock,
-  type RolePermission,
-  type WorkspaceUser,
-} from '@/mocks/workspace'
+import type { AdminUserSummary, PermissionBit } from '@/api/users'
+import { useUserStore } from '@/stores/user'
 
-const PERMISSION_OPTIONS: Array<{ value: RolePermission; label: string; hint: string }> = [
+const userStore = useUserStore()
+
+const PERMISSION_OPTIONS: Array<{ value: PermissionBit; label: string; hint: string }> = [
   { value: 'expert', label: '专家', hint: '可被指定为任务专家；与教师可并存，与学生互斥' },
   { value: 'teacher', label: '教师', hint: '可发布作业与查看自己发布的作业；与学生互斥' },
   { value: 'student', label: '学生', hint: '可查看并完成作业；与教师、专家互斥' },
 ]
 
-const users = ref<WorkspaceUser[]>([])
-const state = ref<'loading' | 'ready' | 'error'>('loading')
-const errorMessage = ref('')
-const editingUser = ref<WorkspaceUser | null>(null)
-const draftPermissions = ref<RolePermission[]>([])
+const editingUser = ref<AdminUserSummary | null>(null)
+const draftPermissions = ref<PermissionBit[]>([])
 const saving = ref(false)
 const saveNotice = ref('')
 const saveError = ref('')
 
-async function loadUsers() {
-  state.value = 'loading'
-  try {
-    users.value = await workspaceMock.listUsers()
-    state.value = 'ready'
-  } catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : '无法加载用户，请稍后重试'
-    state.value = 'error'
-  }
-}
+onMounted(userStore.loadUsers)
 
-onMounted(loadUsers)
-
-function permissionLabels(user: WorkspaceUser): string[] {
+function permissionLabels(user: AdminUserSummary): string[] {
   if (user.accountType === 'admin') return ['系统管理员']
   if (!user.permissions.length) return ['普通用户']
-  const labels: Record<RolePermission, string> = { student: '学生', teacher: '教师', expert: '专家' }
+  const labels: Record<PermissionBit, string> = { student: '学生', teacher: '教师', expert: '专家' }
   return ['普通用户', ...user.permissions.map((permission) => labels[permission])]
 }
 
-function beginEdit(user: WorkspaceUser) {
+function beginEdit(user: AdminUserSummary) {
   if (user.accountType === 'admin') return
   saveNotice.value = ''
   saveError.value = ''
@@ -56,7 +41,7 @@ function cancelEdit() {
   saveError.value = ''
 }
 
-function togglePermission(permission: RolePermission) {
+function togglePermission(permission: PermissionBit) {
   const next = new Set(draftPermissions.value)
   if (next.has(permission)) {
     next.delete(permission)
@@ -77,8 +62,7 @@ async function savePermissions() {
   saving.value = true
   saveError.value = ''
   try {
-    const updated = await workspaceMock.updateUserPermissions(editingUser.value.id, draftPermissions.value)
-    users.value = users.value.map((user) => (user.id === updated.id ? updated : user))
+    const updated = await userStore.updateTags(editingUser.value.id, draftPermissions.value)
     saveNotice.value = `已保存 ${updated.displayName || updated.username} 的权限位。`
     editingUser.value = null
     draftPermissions.value = []
@@ -102,16 +86,16 @@ async function savePermissions() {
 
     <p v-if="saveNotice" class="stage-alert is-success" role="status">{{ saveNotice }}</p>
 
-    <PageState v-if="state === 'loading'" kind="loading" title="正在加载用户列表…" />
+    <PageState v-if="userStore.state === 'loading'" kind="loading" title="正在加载用户列表…" />
     <PageState
-      v-else-if="state === 'error'"
+      v-else-if="userStore.state === 'error'"
       kind="error"
       title="用户列表加载失败"
-      :description="errorMessage"
-      @retry="loadUsers"
+      :description="userStore.errorMessage"
+      @retry="userStore.loadUsers"
     />
     <PageState
-      v-else-if="!users.length"
+      v-else-if="!userStore.users.length"
       kind="empty"
       title="暂无用户"
       description="平台还没有已注册账号。"
@@ -130,7 +114,7 @@ async function savePermissions() {
             </tr>
           </thead>
           <tbody>
-            <tr v-for="user in users" :key="user.id">
+            <tr v-for="user in userStore.users" :key="user.id">
               <th scope="row">
                 <span class="user-name">{{ user.displayName || user.username }}</span>
                 <span class="user-subline">{{ user.username }}</span>
