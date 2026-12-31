@@ -8,7 +8,7 @@ import java.util.regex.Pattern;
 /**
  * 裁判理由范围定位（004 BR-05 / AC-03）。
  *
- * <p>普通裁判文书：取“本院认为”之后、“判决如下”所在句子之前的文本；
+ * <p>普通裁判文书：取“本院认为”之后（排除其后紧接的逗号）、“判决如下”所在句子之前的文本；
  * 指导性案例/参考案例：取“裁判理由”节的正文。定位失败或存在混合标记时，
  * 返回可直接人工修改的范围与 warning，不静默截取错误范围。</p>
  */
@@ -55,8 +55,8 @@ public final class ReasoningRangeExtractor {
         if (markerIndex < 0) {
             return fullTextWithWarning(fullText, "未找到“本院认为”起始标记，已返回全文，请人工确认裁判理由范围。");
         }
-        int start = skipLeadingWhitespace(
-                fullText, markerIndex + ORDINARY_START_MARKER.length(), fullText.length());
+        int start = skipReasoningPrefix(
+                fullText, markerIndex + ORDINARY_START_MARKER.length());
         int endMarkerIndex = fullText.indexOf(ORDINARY_END_MARKER, start);
         List<String> warnings = new ArrayList<>();
         if (hasGuidingHeading) {
@@ -137,6 +137,15 @@ public final class ReasoningRangeExtractor {
         int index = start;
         while (index < limit && Character.isWhitespace(text.charAt(index))) {
             index++;
+        }
+        return index;
+    }
+
+    /** “本院认为”之后紧接的逗号（全角或半角）不属于裁判理由正文。 */
+    private static int skipReasoningPrefix(String text, int start) {
+        int index = skipLeadingWhitespace(text, start, text.length());
+        if (index < text.length() && (text.charAt(index) == '，' || text.charAt(index) == ',')) {
+            index = skipLeadingWhitespace(text, index + 1, text.length());
         }
         return index;
     }
