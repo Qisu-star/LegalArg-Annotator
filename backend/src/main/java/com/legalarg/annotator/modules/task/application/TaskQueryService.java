@@ -280,7 +280,8 @@ public class TaskQueryService {
             DocumentStage target = firstStage(currentStages, Set.of(STAGE_ANNOTATING, STAGE_PENDING_ADJUDICATION));
             if (target != null) {
                 actions.add(new MyTaskAction(
-                        "annotate", "进入" + stageLabel(target.getStage()), true, null));
+                        "annotate", "进入" + stageLabel(target.getStage()), true, null,
+                        target.getStage(), target.getDocId()));
             } else {
                 String reason = currentStages.isEmpty()
                         ? "阶段尚未初始化"
@@ -288,7 +289,7 @@ public class TaskQueryService {
                                 ? "当前阶段正在裁定，标注已锁定"
                                 : "当前没有可标注的阶段";
                 actions.add(new MyTaskAction(
-                        "annotate", "进入" + actionStageLabel(currentStages) + "标注", false, reason));
+                        "annotate", "进入" + actionStageLabel(currentStages) + "标注", false, reason, null, null));
             }
         }
 
@@ -299,20 +300,26 @@ public class TaskQueryService {
                         "adjudicate",
                         "进入" + stageShortLabel(target.getStage()) + "裁定",
                         true,
-                        null));
+                        null,
+                        target.getStage(),
+                        target.getDocId()));
             } else {
                 actions.add(new MyTaskAction(
                         "adjudicate",
                         "进入" + actionStageLabel(currentStages) + "裁定",
                         false,
-                        "当前阶段尚未进入待裁定"));
+                        "当前阶段尚未进入待裁定",
+                        null,
+                        null));
             }
         } else if (isExpert) {
             actions.add(new MyTaskAction(
                     "adjudicate",
                     "进入" + actionStageLabel(currentStages) + "裁定",
                     false,
-                    "专家尚未收到裁定移交"));
+                    "专家尚未收到裁定移交",
+                    null,
+                    null));
         }
 
         actions.add(new MyTaskAction("result", "查看结果", false, "任务尚未完成"));

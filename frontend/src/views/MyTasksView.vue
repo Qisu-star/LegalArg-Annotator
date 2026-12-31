@@ -1,17 +1,20 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 import PageState from '@/components/PageState.vue'
 import { listMyTasks } from '@/api/tasks'
 import type { MyTaskItem } from '@/api/tasks'
+import type { components } from '@/api/schema'
 import { useSessionStore } from '@/stores/session'
 
 const PAGE_SIZE = 5
+const router = useRouter()
 const session = useSessionStore()
 
 const tasks = ref<MyTaskItem[]>([])
 const state = ref<'loading' | 'ready' | 'error'>('loading')
 const errorMessage = ref('')
+const actionNotice = ref('')
 const keyword = ref('')
 const page = ref(1)
 const total = ref(0)
@@ -20,6 +23,7 @@ let loadSequence = 0
 
 async function loadTasks() {
   const sequence = ++loadSequence
+  actionNotice.value = ''
   state.value = 'loading'
   try {
     const result = await listMyTasks(session.accessToken, {
@@ -55,6 +59,18 @@ function goToPage(next: number) {
 
 function formatDateTime(value: string): string {
   return value.replace('T', ' ').slice(0, 16)
+}
+
+type MyTaskAction = components['schemas']['MyTaskAction']
+
+function handleAction(task: MyTaskItem, action: MyTaskAction) {
+  if (!action.enabled) return
+  actionNotice.value = ''
+  if (action.key === 'annotate' && action.stage === 'cutting' && action.docId) {
+    void router.push({ name: 'cutting-workbench', params: { taskId: task.id, docId: action.docId } })
+    return
+  }
+  actionNotice.value = `“${action.label}”暂未开放：对应工作台将在后续阶段提供。`
 }
 
 onMounted(loadTasks)
@@ -110,6 +126,7 @@ onMounted(loadTasks)
     </PageState>
 
     <template v-else>
+      <p v-if="actionNotice" class="stage-alert is-warning" role="status">{{ actionNotice }}</p>
       <ul class="task-list">
       <li v-for="task in tasks" :key="task.id">
         <article class="task-card">
@@ -150,6 +167,7 @@ onMounted(loadTasks)
               :disabled="!action.enabled"
               :title="action.enabled ? action.label : (action.reason ?? undefined)"
               :data-action="action.key"
+              @click="handleAction(task, action)"
             >
               {{ action.label }}
             </button>

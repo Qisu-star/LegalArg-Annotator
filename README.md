@@ -38,8 +38,13 @@ logs/         开发日志（每个完成单元一个独立文件）
 
    ```powershell
    Copy-Item .env.example .env
-   # 按需修改 .env 中的密码与 JWT_SECRET；.env 不入库
+   # 编辑 .env（不入库）：
+   # - 设置 DB_PASSWORD 与 MYSQL_ROOT_PASSWORD（不能留空）；
+   # - JWT_SECRET：至少 32 字节的随机串（不能留空或使用示例占位值）；
+   # - ADMIN_PASSWORD：至少 12 位，且不能是旧演示密码 LegalArg2026（仅首次无管理员时创建 admin）。
    ```
+
+   MySQL 容器端口仅绑定 `127.0.0.1`，不会暴露给局域网。
 
 2. 启动 MySQL（只容器化数据库）：
 
@@ -57,6 +62,8 @@ logs/         开发日志（每个完成单元一个独立文件）
 
    后端上下文路径为 `/api`，健康检查：`GET http://localhost:8080/api/health`。  
    OpenAPI / Swagger UI（springdoc）：`http://localhost:8080/api/swagger-ui.html`。
+
+   > 后端启动时会读取仓库根 `.env`（也接受进程环境变量，环境变量优先）。出于安全，`JWT_SECRET` 和 `ADMIN_PASSWORD` 不再有可用默认值：缺失、过短、示例占位或使用旧演示密码时后端会拒绝启动并提示具体变量。前端 mock 演示账号的 `LegalArg2026` 仅用于本地前端模板，不是后端管理员密码。
 
 4. 启动前端：
 
@@ -94,12 +101,12 @@ pnpm test
 pnpm build
 ```
 
-说明：后端当前健康测试使用 standalone MockMvc，不依赖数据库；业务表由后续 Spec 随 Flyway 迁移引入。基础数据表仅包含 `app_metadata`。
+说明：后端测试以单元/服务/MockMvc 为主，不依赖数据库；已包含 Flyway `V1`–`V5` 迁移（平台用户/指南、任务、标注切割）与阶段 1 平台/任务/标注后端实现。真实 MySQL 联调可在本地容器或独立临时 MySQL 上按 Spec 验收步骤执行。
 
 ## 当前范围
 
-- 已包含：Spring Boot 后端骨架、统一错误体基础、安全/上下文路径/健康接口；Vue 前端骨架；Spec 001 的登录/注册/角色导航/路由守卫 UI 模板（mock 认证）；Compose MySQL；OpenAPI 健康接口与 auth 契约草案；OpenDesign UI 设计参考。
-- 未包含：001 的真实后端认证、密码存储与 JWT；002–017 的业务功能；第一版数据库业务表。
+- 已包含：Spring Boot 后端与统一安全/错误体；阶段 1 的 001–003 真实认证（BCrypt + JWT，权限按数据库实时判定）、用户权限与指南后端；004–007 任务/标注切割后端；A 的 001–005 UI 与 006/007 切割工作台前端（含我的任务入口）；OpenAPI 契约（001–007 与阶段 0 补充接口）；Flyway V1–V5；Compose MySQL；OpenDesign UI 设计参考。
+- 未包含：008–017 的完整业务功能（要素/关系/裁定/导出/图示/教学等后续阶段）；默认凭证已移除，本地演示需按快速开始配置 `JWT_SECRET` 与 `ADMIN_PASSWORD`。
 
 ## 协作
 

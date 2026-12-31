@@ -31,9 +31,9 @@
 | 002 | [用户与权限位管理](./platform/002-user-permission-management.md) | platform | 已验收（2026-12-31） |
 | 003 | [指南管理与查看](./platform/003-guide-management.md) | platform | 已验收（2026-12-31） |
 | 004 | [创建标注任务](./tasks/004-task-creation.md) | tasks | 已确认（2026-12-26） |
-| 005 | [我的任务与管理员任务管理](./tasks/005-my-tasks-and-task-management.md) | tasks | 草案 |
-| 006 | [标注草稿、提交与重复提交（三阶段通用）](./annotation/006-annotation-draft-and-submission.md) | annotation | 草案 |
-| 007 | [切割工作台](./annotation/007-cutting-workbench.md) | annotation | 草案 |
+| 005 | [我的任务与管理员任务管理](./tasks/005-my-tasks-and-task-management.md) | tasks | 已确认（2026-12-31） |
+| 006 | [标注草稿、提交与重复提交（三阶段通用）](./annotation/006-annotation-draft-and-submission.md) | annotation | 已确认（2026-12-31） |
+| 007 | [切割工作台](./annotation/007-cutting-workbench.md) | annotation | 已确认（2026-12-31） |
 | 008 | [要素（命题）标注工作台](./annotation/008-element-workbench.md) | annotation | 草案 |
 | 009 | [关系标注工作台](./annotation/009-relation-workbench.md) | annotation | 草案 |
 | 010 | [拼装裁定与确认采纳](./adjudication/010-adjudication-assembly-and-confirm.md) | adjudication | 草案 |
@@ -55,7 +55,7 @@
 
 ## Contract 约定
 
-- **HTTP 基地址统一为 `/api`**；本目录 Spec 的 `Contract 影响` 中列出的路径为相对业务路径（如 `POST /tasks` 对应请求 `/api/tasks`），与设计文档附录 A 保持一致。`contracts/openapi.yaml` 已建立；当前包含健康检查、001 认证、004 的 `GET /users/assignable` 与 012 的图示上传接口；其余 Spec 的实现应与其**同批更新**，字段、Schema 与错误体以 OpenAPI 为权威。
+- **HTTP 基地址统一为 `/api`**；本目录 Spec 的 `Contract 影响` 中列出的路径为相对业务路径（如 `POST /tasks` 对应请求 `/api/tasks`），与设计文档附录 A 保持一致。`contracts/openapi.yaml` 已建立；当前包含健康检查、001–007 的认证/用户/指南/任务/标注切割接口、004 的 `GET /users/assignable` 与 012 的图示上传接口；`MyTaskAction` 另含可选的 `stage`/`docId` 供 006/007 工作台定位（4 参兼容构造保留）。其余 Spec 的实现应与其**同批更新**，字段、Schema 与错误体以 OpenAPI 为权威。
 - 若后续 Spec 与设计文档附录 A 的路径或语义不一致，先在 Contract 评审中确认，再同步修订设计文档；不得以某一方当前代码为默认答案。
 - 认证：需要登录的接口在未认证时返回 `401`；已认证但无权限返回 `403`；资源不存在返回 `404`；状态冲突/并发冲突返回 `409`；输入或业务校验失败返回 `422`。错误体统一为 `{ "code": "...", "message": "...", "details": ... }`（`details` 可为空）。
 - 列表响应统一为 `{ items, total, page, pageSize }`（除非单个 Spec 另有说明）；空结果返回 `200` 和空 `items`，不返回 `404` 或 `500`。
@@ -99,13 +99,17 @@
 
 ## 验收命令约定
 
-仓库尚未初始化；实现阶段计划以以下命令作为验证基线，初始化后如增加统一根门禁脚本，以其为准并更新各 Spec 的验收记录：
+仓库已初始化并进入阶段 1 实现；以以下命令作为验证基线，如后续增加统一根门禁脚本，以其为准并更新各 Spec 的验收记录：
 
 - 后端：`mvn test`（以及按需 `mvn verify` / `mvn -Dtest=... test`）；
 - 前端：`pnpm test`、`pnpm build`（以及类型检查 / lint 脚本）；
 - 人工验收：按各 Spec 的可复现步骤记录环境与结果。
 
-本批 Spec 的“验证映射”和“验收记录”均为计划/待执行状态，尚未有实现或测试结果。
+当前状态（2026-12-31）：Spec 001–007 已由用户确认（001–004 于 2026-12-26，005–007 于 2026-12-31）。A/B/C 阶段 1 代码已合入 `main`；PR #10（验收修复）、PR #11（凭证保护补合）与 PR #12（阶段 2 006/007 切割工作台 UI）均已合并到 `main`。A 侧 PR #12 完成 006/007 切割工作台前端与“我的任务”入口桥接（含 `MyTaskAction.stage/docId` 可选字段）：后端 `mvn test` 127 tests 通过（当前 JDK 25 需附加 `-Djdk.attach.allowAttachSelf=true -Dnet.bytebuddy.experimental=true`；项目 release 17）；前端 `pnpm test` 在 PR #12 为 13 test files / 65 tests 通过；阶段 2 A 侧验收收尾分支 `fix/stage2-a-acceptance` 修复创建任务确认页对无显示名人员展示并补回归测试后为 13 test files / 66 tests 通过，`pnpm build` exit 0。在 `.spike` 独立临时 MySQL 8.0.46 + 带保护后端 + API 模式前端 + 无头 Edge 上，已验证 Flyway V1–V5、真实注册/登录/权限/指南/任务、从“我的任务”进入切割工作台、预切/合并/拆分/撤销重做/清空重置、草稿保存与离开重进恢复、首次提交、另一标注员提交后进入待裁定、再次拆分重提生成新版本、1440/1280 无横向溢出；旧草稿优先于当前有效版本的问题已修复并补回归测试。阶段 2 A 侧验收收尾已通过真实最小闭环：普通用户登录 → 五步向导创建任务（真实裁判理由提取、人员分配）→ 我的任务 → 切割工作台合并并提交，服务端生成当前有效版本且阶段仍为标注中；同时修复确认页无显示名裁定者/专家显示占位符的 UI 缺陷。004/005 的完整验收记录与剩余后端/页面事项仍由 B 收口，C 继续 001–003 回归与教学准备。`JWT_SECRET`/`ADMIN_PASSWORD` 无可用默认值，强制经环境变量或根 `.env` 配置（过短/示例值启动失败）。未执行：完整键盘/读屏人工走查、真实“裁定中”锁定推进（依赖 010/011）、真实浏览器断网本地恢复与退出菜单/刷新重登、008/009 的 element/relation 阶段及 012 导出等；各 Spec 验证映射以具体“自动化/真实联调/未执行”标注为准。
+
+阶段 2 验收待办（用户 2026-12-31 确认，暂缓修改，不阻塞当前开发）：普通文书裁判理由提取应不包含“本院认为”后接的逗号，依据《中文裁判文书说理部分法律论证结构标注与图示指南（v1.2）》；阶段 2 验收时一并修订 Spec 004 BR-05/AC-03、`ReasoningRangeExtractor` 与相关测试，并重跑最小闭环更新验收记录。范围与步骤见 `plans/2026-12-31-stage2-a-acceptance.md` 的“阶段 2 验收待办”一节。
+
+阶段 2 A/B 联调（2026-12-31）：在真实临时 MySQL + main 后端 + API 模式前端 + 无头 Edge 上复现并修复待裁定后裁定者“进入切割裁定”点击无反应；现对暂未接入前端的可用入口点击显示“暂未开放：对应工作台将在后续阶段提供”，不再静默无反应（前端 13 files / 67 tests；后端 127 tests）。多文书逐文书信息/切换、004 多文书 UI、旧草稿后端清理仍为 B 计划待团队确认的后续/已知限制，不阻塞单文书最小闭环；详见 `plans/2026-12-31-stage2-ab-integration.md`。
 
 ## 变更管理
 

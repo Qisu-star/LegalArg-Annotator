@@ -1,0 +1,21 @@
+# 2026-12-31 16:20 — [005] A/B 联调：修复待裁定裁定者入口静默无反应
+
+- 填写人：A / DeepSeek Harness
+- 分支 / 提交：`fix/stage2-adjudicate-entry-feedback` / 本次提交（`fix(ui): 为暂未开放的任务入口提供明确反馈`）
+- 关联 Spec / AC：005 AC-05；006/007（切割提交后进入待裁定）；B 阶段 2 联调计划 `plans/2026-12-31-stage2-b-integration.md` §3.2。
+- 完成内容：
+  - 同步最新 `main`（`6d5c3f4`）；核对 B 的阶段 2 验收/准备文档（PR #14）及 B 联调计划 3.2 的四项待处理事项；当前远程无新的 B 代码 PR。
+  - 真实复现：临时 MySQL 8.0.46（3307）+ main 后端（8080）+ API 模式前端（5173）+ 无头 Edge。ann1、ann2 经真实 HTTP 提交覆盖整个裁判理由的合法单单元，阶段进入 `pending_adjudication`；裁定者 `/tasks/mine` 返回 `adjudicate` 为 `enabled=true`、`stage=cutting`、`docId` 正确；“我的任务”显示可用“进入切割裁定”，真实鼠标点击后仍停留 `/my-tasks` 且无任何提示。
+  - 修复 `MyTasksView.vue`：保留切割标注 `annotate` 跳转与后端 `enabled` 语义；新增 `actionNotice`，对当前前端尚未接入工作台的可用入口点击时显示“‘进入切割裁定’暂未开放：对应工作台将在后续阶段提供。”；加载/新动作清空提示。覆盖 `adjudicate`、完成后的 `result`/`export` 等暂未实现路由的可用入口。
+  - `MyTasksView.spec.ts` 新增暂未开放入口提示测试（adjudicate、result）。
+  - 同步 Spec 005 AC-05 验证映射与已知限制；新增阶段 2 A/B 联调计划与本日志。
+  - 未修改后端 `TaskQueryService` 的入口 `enabled` 语义，未实现 010 裁定路由。
+- 验证：
+  - 前端 `pnpm test`：13 test files / 67 tests 通过；`pnpm build`（默认 mock 模式）exit 0。
+  - 后端 `mvn test`（JDK 25 + `-DargLine="-Djdk.attach.allowAttachSelf=true -Dnet.bytebuddy.experimental=true"`）：127 tests，0 failures，0 errors。
+  - 真实联调修复前 `.spike/stage2-adjudicate-repro.log` 输出 `ADJUDICATE-ENTRY-BUG-REPRODUCED`；修复后 `.spike/stage2-adjudicate-after.log` 输出 `ADJUDICATE-FEEDBACK-OK`，点击后页面显示 `role=status` 提示且不跳转。截图在 `.spike/stage2-adjudicate-shots`（ignored，不提交）。
+  - 修复前服务器状态记录：`SERVER-ADJUDICATE-ACTION` 中 `stageSummary=切割标注 · 待裁定`、`action={key:adjudicate,label:进入切割裁定,enabled:true,stage:cutting,docId:...}`；非前端假造状态。
+- 遗留 / 下一步：
+  - B 3.2 其余事项：多文书逐文书阶段信息/工作台切换、004 多文书 UI、提交后旧草稿后端清理；均不阻塞单文书阶段 2 最小闭环，建议团队确认作为阶段 2 已知限制/阶段 3 后续任务。
+  - 010 裁定工作台尚未实现；本轮以“明确暂未开放提示”处理，010/011 完成后需再次联调裁定/打回入口及锁定流程。
+  - 真实浏览器链路已由 A 在临时 MySQL 上执行；B 未独立重跑浏览器链路，阶段 2 验收结论仍由团队确认。

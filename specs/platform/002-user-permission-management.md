@@ -61,18 +61,18 @@
 
 | AC    | 验证方式             | 命令或可复现步骤                                                     | 结果 / 证据      |
 | ----- | -------------------- | -------------------------------------------------------------------- | ---------------- |
-| AC-01 | API / Contract Test  | 提交管理员会话请求用户列表，检查字段集合与敏感字段缺省               | 通过（2026-12-31 真实 HTTP：管理员 GET /users 200，字段含 id/username/accountType/permissions，无密码哈希） |
-| AC-02 | API / Contract Test  | 分别以普通/教师/学生/专家与匿名请求管理操作，检查 `403`/`401`        | 通过（2026-12-31 真实 HTTP：匿名 401 UNAUTHENTICATED、普通用户 403 FORBIDDEN；UserAdminServiceTest） |
-| AC-03 | API + E2E            | 管理员授予教师权限后，以该用户重新请求并检查导航与教师能力           | 通过（2026-12-31 真实 API 授予 teacher 200；重新登录权限位含 teacher；Edge E2E 导航出现「作业列表」、账号区显示「教师」） |
-| AC-04 | API / Contract Test  | 提交允许组合与禁止组合，检查响应和原权限位是否保持不变               | 通过（2026-12-31 真实 HTTP：teacher→teacher+expert 200；student+teacher 422 且权限位保持 teacher+expert） |
-| AC-05 | API + E2E            | 撤销全部权限位后，以该用户检查导航与接口权限                         | 通过（2026-12-31 真实 HTTP：撤销全部权限位 200 返回 []；access.spec/router.spec 覆盖无权限位无作业入口、学生/教师有作业入口） |
-| AC-06 | API / Contract Test  | 对管理员账号提交权限位变更，断言拒绝且管理员身份不变                 | 通过（2026-12-31 真实 HTTP：对管理员账号 PATCH 422，管理员身份/权限位不变） |
-| AC-07 | API / Contract Test  | 用不存在用户、未知权限位、错误类型分别请求，检查 `404` 与 `422`      | 通过（2026-12-31 真实 HTTP：不存在用户 404 NOT_FOUND；未知权限位/非数组类型 422 且权限位不变） |
-| AC-08 | 组件 / 人工可访问性  | 模拟加载/非空/空/失败四态；仅用键盘修改权限位并检查错误关联          | 通过（2026-12-31 组件测试覆盖加载/非空/空/失败/保存失败；纯键盘 E2E 验证 Tab 勾选保存、可见焦点） |
+| AC-01 | API / Contract Test  | 提交管理员会话请求用户列表，检查字段集合与敏感字段缺省               | 自动化通过：UserAdminServiceTest/UserAdminControllerTest；真实 HTTP `GET /users` 返回用户列表、无哈希 |
+| AC-02 | API / Contract Test  | 分别以普通/教师/学生/专家与匿名请求管理操作，检查 `403`/`401`        | 自动化通过：UserAdminControllerTest；真实 HTTP 普通用户访问管理接口 403 |
+| AC-03 | API + E2E            | 管理员授予教师权限后，以该用户重新请求并检查导航与教师能力           | 自动化通过：UserAdminServiceTest/UserAdminControllerTest + JwtAuthenticationFilterTest（旧 token 按数据库最新权限判定）；真实 HTTP 授予 expert 成功；真实浏览器重新登录后的教师导航未单独执行 |
+| AC-04 | API / Contract Test  | 提交允许组合与禁止组合，检查响应和原权限位是否保持不变               | 自动化通过：PermissionPolicyTest/UserAdminServiceTest/UserAdminControllerTest；真实 HTTP 重复权限位返回 422 |
+| AC-05 | API + E2E            | 撤销全部权限位后，以该用户检查导航与接口权限                         | 自动化通过：UserAdminServiceTest/UserAdminControllerTest 空权限位替换；真实浏览器撤销后导航未单独执行 |
+| AC-06 | API / Contract Test  | 对管理员账号提交权限位变更，断言拒绝且管理员身份不变                 | 自动化通过：UserAdminServiceTest/UserAdminControllerTest；真实 HTTP 管理员账号变更返回 422 |
+| AC-07 | API / Contract Test  | 用不存在用户、未知权限位、错误类型分别请求，检查 `404` 与 `422`      | 自动化通过：PermissionPolicyTest/UserAdminServiceTest/UserAdminControllerTest |
+| AC-08 | 组件 / 人工可访问性  | 模拟加载/非空/空/失败四态；仅用键盘修改权限位并检查错误关联          | 组件通过：UserManagementView.spec；真实浏览器用户列表/权限编辑面板加载；完整键盘走查未执行 |
 
 ## 验收记录
 
-- 仓库门禁（2026-12-31 实测，最新 main + 本次改动）：后端 `mvn test` 127 tests 全部通过；前端 `pnpm test` 54 tests 全部通过；`pnpm build` 通过。
-- 真实环境验证（2026-12-31，最新 main 上复跑）：MySQL 8.0.46 专用验证库上 Flyway V1–V5 迁移成功；真实 HTTP 冒烟 33/33（覆盖本 Spec 全部接口）；BR-06 实时性：同一旧 token 在库中 account_type normal→admin→normal 下依次 403→200→403，删除用户后 401，证明每次请求按库中当前用户数据判定；Edge 正常 E2E 18/18、键盘 E2E 20/20。
-- 人工验收：已用真实浏览器/键盘走查用户管理加载/空/失败/保存失败、权限位互斥保存、错误提示与可见焦点；复现步骤见 `logs/2026-12-31-1440-C-deepseek-harness-stage1-acceptance.md`。
-- 已知限制：用户搜索（P1）、账号创建/删除与密码重置（P2）不在本批；权限位变更对已签发凭据的生效方式以设计/契约实现为准，本 Spec 要求下一次请求按最新权限位判定。
+- 仓库门禁（2026-12-31）：后端 `mvn test` 125 tests 通过（含新增 JWT 过滤器与用户加载回归测试）；前端 `UserManagementView.spec` 3 条通过；完整前端门禁见 `specs/README.md` 当前验收记录。
+- 真实联调：临时 MySQL 上 Flyway V1–V5 成功；真实 HTTP 管理员列表、授予 expert、重复权限位 422、管理员账号 422、普通用户越权 403 通过；真实浏览器管理员打开用户列表。权限变更在旧 token 上立即生效由 `JwtAuthenticationFilterTest` 回归测试验证。
+- 人工验收：未执行完整键盘/读屏走查。
+- 已知限制：用户搜索（P1）、账号创建/删除与密码重置（P2）不在本批；权限位以数据库当前值为准，每次请求加载最新用户；重复权限位按契约 `uniqueItems` 返回 422。

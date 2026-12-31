@@ -69,19 +69,19 @@
 
 | AC    | 验证方式             | 命令或可复现步骤                                                       | 结果 / 证据      |
 | ----- | -------------------- | ---------------------------------------------------------------------- | ---------------- |
-| AC-01 | API / Contract Test  | 用普通用户查询候选列表与名称筛选，检查字段与敏感字段缺省               | 自动化部分通过：UserQueryControllerTest / UserQueryServiceTest（4 条）及页面候选加载；真实数据库筛选与 HTTP 安全过滤待集成验证 |
-| AC-02 | API / Contract Test  | 分别上传 txt/docx/pdf 夹具与非法/损坏文件，检查全文与错误              | 自动化通过：DocumentTextExtractorTest（6）、DocumentServiceTest（7）、DocumentControllerTest（2） |
-| AC-03 | API / Unit Test      | 用普通裁判文书与指导性案例夹具调用提取，检查范围；构造无法定位样本     | 自动化通过：ReasoningRangeExtractorTest（7）、DocumentServiceTest、DocumentControllerTest |
-| AC-04 | API / Contract Test  | 提交完整合法创建请求，检查成功状态、阶段状态与成员“我的任务”           | 自动化部分通过：TaskServiceTest（11）、TaskControllerTest（2）；成员“我的任务”可见性待 005 |
-| AC-05 | API / Contract Test  | 分别构造人数不足、缺裁定者、不存在用户、无专家位、管理员成员等请求     | 自动化通过（服务/控制器）：TaskServiceTest、TaskControllerTest；数据库回滚待集成 |
+| AC-01 | API / Contract Test  | 用普通用户查询候选列表与名称筛选，检查字段与敏感字段缺省               | 自动化通过：UserQueryControllerTest / UserQueryServiceTest（4 条）及页面候选加载；A 的阶段 1 验收（PR #10）真实 HTTP 覆盖 assignable 专家资格，名称筛选边界仍主要依赖自动化 |
+| AC-02 | API / Contract Test  | 分别上传 txt/docx/pdf 夹具与非法/损坏文件，检查全文与错误              | 自动化通过：DocumentTextExtractorTest（6）、DocumentServiceTest（7）、DocumentControllerTest（2）；A 的阶段 1 验收真实 HTTP 覆盖 txt 文书导入 |
+| AC-03 | API / Unit Test      | 用普通裁判文书与指导性案例夹具调用提取，检查范围；构造无法定位样本     | 自动化通过：ReasoningRangeExtractorTest（7）、DocumentServiceTest、DocumentControllerTest；A 的阶段 1 验收真实 HTTP 覆盖裁判理由提取 |
+| AC-04 | API / Contract Test  | 提交完整合法创建请求，检查成功状态、阶段状态与成员“我的任务”           | 自动化通过：TaskServiceTest（11）、TaskControllerTest（2）；A 的阶段 1 验收真实 MySQL/HTTP 覆盖创建任务、指南 used=true 与我的任务可见；005 已提供成员任务查询 |
+| AC-05 | API / Contract Test  | 分别构造人数不足、缺裁定者、不存在用户、无专家位、管理员成员等请求     | 自动化通过（服务/控制器）：TaskServiceTest、TaskControllerTest；数据库回滚仍有自动化覆盖但未单独做真实 HTTP 重放 |
 | AC-06 | API / Contract Test  | 构造标注员兼裁定者、重复标注员两种请求，检查成功提示与 `422`          | 自动化通过：TaskServiceTest（警告与重复标注员拒绝） |
-| AC-07 | API / Contract Test  | 提交含两份文书的任务，检查两份文书阶段状态及失败回滚                   | 自动化部分通过：TaskServiceTest 多文书/独立阶段；数据库事务回滚待集成 |
+| AC-07 | API / Contract Test  | 提交含两份文书的任务，检查两份文书阶段状态及失败回滚                   | 自动化通过：TaskServiceTest 多文书/独立阶段；真实数据库多文书事务回滚未单独重放 |
 | AC-08 | API / Contract Test  | 提交越界、零长度、反向范围的裁判理由，检查 `422` 且无任务             | 自动化通过：TaskServiceTest |
 | AC-09 | 组件 / 人工可访问性  | 在向导中逐步跳过必填项、模拟提交中与失败，检查错误关联与输入保留       | 页面自动化通过：TaskCreationView.spec（5 条）；人工键盘/可访问性验收未执行 |
-| AC-10 | API / Contract Test  | 匿名与管理员调用创建相关接口；检查 `401`/`403` 与最小字段返回          | 自动化部分通过（服务/控制器）：TaskServiceTest、DocumentServiceTest、UserQueryServiceTest；安全过滤集成待验证 |
+| AC-10 | API / Contract Test  | 匿名与管理员调用创建相关接口；检查 `401`/`403` 与最小字段返回          | 自动化部分通过（服务/控制器）：TaskServiceTest、DocumentServiceTest、UserQueryServiceTest；A 的阶段 1 验收真实 HTTP 覆盖未认证/越权基础场景，创建接口的逐项角色组合未单独重放 |
 
 ## 验收记录
 
-- 仓库门禁（2026-12-31）：后端 `mvn test` 80 tests，0 failures，0 errors（含既有 37 条 + 新增 43 条 004 用例；本机以 IntelliJ JBR 21 + Maven 3.9.11 运行，项目仍按 release 17 编译）；前端 `vitest run` 11 test files / 46 tests 全部通过，`vue-tsc --noEmit` 与 `vite build` 通过。本轮受运行沙箱限制未直接运行 `pnpm test`/`pnpm build` 包装脚本，而是运行等价命令。
-- 人工验收：未执行。
-- 已知限制：尚未连接 MySQL 验证 Flyway `V4` 与数据库级回滚；AC-04 的“成员在我的任务中可见”依赖 005；A 的模板仍按单文书交互，多文书 UI 未实现；C 模块中 `GET /users/assignable`、用户查询与指南 mark-used 的最小实现待 C/A 评审；上传原文件不保存；PDF 扫描件/OCR、案例信息、批量上传与 AI 提取不属于本批。
+- 仓库门禁与真实联调（2026-12-31，阶段 2 B 复核）：后端 `mvn test` 127 tests，0 failures，0 errors；前端 13 test files / 65 tests 通过，`vue-tsc --noEmit` 与 `vite build` 通过（B 使用 IntelliJ JBR 21 + Maven 3.9.11，release 17；前端测试环境说明见 `logs/2026-12-31-1527-B-deepseek-harness-006-007-workbench-review.md`）。A 的阶段 1 验收（PR #10）在独立临时 MySQL + 真实 HTTP 上覆盖用户/指南、txt 文书导入、裁判理由提取、创建任务、指南 used=true、我的任务/管理员任务管理、切割草稿/提交/requestId 重放；A 的 PR #12 在真实 MySQL + 后端 + API 模式前端 + 无头 Edge 中覆盖从“我的任务”进入切割工作台并完成草稿/提交/重提（任务数据由夹具/HTTP 预置）。
+- 人工验收：未执行完整键盘/读屏人工走查；A 的 PR #12 真实浏览器链路由脚本执行，B 未独立重跑该链路。
+- 已知限制：A 的模板与当前 004 创建页仍按单文书交互，多文书 UI 未实现（后端 API 支持多文书；AC-07 的多文书写入由自动化覆盖，真实数据库事务回滚未单独重放）；B 的任务创建页在此次阶段 2 复核中未从浏览器端一路点到切割提交，页面交互由 TaskCreationView.spec 与 A 的阶段 1 浏览器检查覆盖；C 模块中 `GET /users/assignable`、用户查询与指南 mark-used 的最小支撑已随阶段 1 合入，C 侧最终确认以团队验收记录为准；上传原文件不保存；PDF 扫描件/OCR、案例信息、批量上传与 AI 提取不属于本批。

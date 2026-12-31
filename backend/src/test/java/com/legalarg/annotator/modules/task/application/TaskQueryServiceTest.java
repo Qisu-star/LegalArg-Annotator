@@ -78,6 +78,8 @@ class TaskQueryServiceTest {
         MyTaskAction annotate = action(item, "annotate");
         assertTrue(annotate.enabled());
         assertEquals("进入切割标注", annotate.label());
+        assertEquals("cutting", annotate.stage());
+        assertEquals("D1", annotate.docId());
         assertFalse(action(item, "result").enabled());
     }
 
@@ -161,6 +163,8 @@ class TaskQueryServiceTest {
 
         assertTrue(action.enabled());
         assertEquals("进入切割裁定", action.label());
+        assertEquals("cutting", action.stage());
+        assertEquals("D1", action.docId());
     }
 
     @Test

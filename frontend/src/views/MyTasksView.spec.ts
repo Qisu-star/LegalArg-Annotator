@@ -1,5 +1,6 @@
-import { flushPromises, mount, RouterLinkStub, type VueWrapper } from '@vue/test-utils'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
+import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { listMyTasks } from '@/api/tasks'
 import type { MyTaskItem } from '@/api/tasks'
@@ -20,7 +21,7 @@ const tasks: MyTaskItem[] = [
     stageSummary: '切割标注 · 标注中',
     updatedAt: '2026-12-25T16:40:00',
     actions: [
-      { key: 'annotate', label: '进入切割标注', enabled: true },
+      { key: 'annotate', label: '进入切割标注', enabled: true, stage: 'cutting', docId: 'D201' },
       { key: 'result', label: '查看结果', enabled: false, reason: '任务尚未完成' },
     ],
   },
@@ -70,6 +71,7 @@ const tasks: MyTaskItem[] = [
 ]
 
 let wrapper: VueWrapper | null = null
+let router: Router
 
 beforeEach(() => {
   setActivePinia(createPinia())
@@ -93,13 +95,23 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-function mountView() {
-  return mount(MyTasksView, { global: { stubs: { RouterLink: RouterLinkStub } } })
+async function mountView() {
+  router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/', name: 'home', component: { template: '<div />' } },
+      { path: '/tasks/new', name: 'task-create', component: { template: '<div />' } },
+      { path: '/my-tasks/:taskId/cutting/:docId', name: 'cutting-workbench', component: { template: '<div />' } },
+    ],
+  })
+  await router.push('/')
+  await router.isReady()
+  return mount(MyTasksView, { global: { plugins: [router] } })
 }
 
 describe('MyTasksView（Spec 005 页面接线）', () => {
   it('展示我的角色、阶段与可解释的入口置灰，并支持任务名称筛选', async () => {
-    wrapper = mountView()
+    wrapper = await mountView()
     await flushPromises()
 
     expect(wrapper.findAll('.task-card')).toHaveLength(4)
@@ -125,7 +137,7 @@ describe('MyTasksView（Spec 005 页面接线）', () => {
 
   it('加载失败时显示错误与重试，不误显示为空列表', async () => {
     mockListMyTasks.mockRejectedValueOnce(new Error('网络异常'))
-    wrapper = mountView()
+    wrapper = await mountView()
     await flushPromises()
 
     expect(wrapper.text()).toContain('任务加载失败')
@@ -134,10 +146,39 @@ describe('MyTasksView（Spec 005 页面接线）', () => {
   })
 
   it('请求服务端筛选并展示总数', async () => {
-    wrapper = mountView()
+    wrapper = await mountView()
     await flushPromises()
 
     expect(mockListMyTasks).toHaveBeenCalledWith(null, { q: undefined, page: 1, pageSize: 5 })
     expect(wrapper.text()).toContain('共 4 项任务')
+  })
+
+  it('点击可用的切割标注入口会进入对应任务与文书的工作台', async () => {
+    wrapper = await mountView()
+    await flushPromises()
+
+    await wrapper.get('.task-card [data-action="annotate"]').trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.name).toBe('cutting-workbench')
+    expect(router.currentRoute.value.params).toMatchObject({ taskId: 'T201', docId: 'D201' })
+  })
+
+  it('点击暂未开放工作台的可用入口时给出明确提示，不静默无反应', async () => {
+    wrapper = await mountView()
+    await flushPromises()
+
+    await wrapper.findAll('.task-card')[1].get('[data-action="adjudicate"]').trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.name).toBe('home')
+    expect(wrapper.get('.stage-alert.is-warning').text()).toContain('“进入要素裁定”暂未开放')
+    expect(wrapper.get('.stage-alert.is-warning').text()).toContain('后续阶段')
+
+    await wrapper.findAll('.task-card')[2].get('[data-action="result"]').trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.name).toBe('home')
+    expect(wrapper.get('.stage-alert.is-warning').text()).toContain('“查看结果”暂未开放')
   })
 })

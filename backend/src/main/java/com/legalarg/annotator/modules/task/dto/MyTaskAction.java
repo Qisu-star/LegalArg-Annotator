@@ -7,5 +7,12 @@ public record MyTaskAction(
         String key,
         String label,
         boolean enabled,
-        String reason) {
+        String reason,
+        String stage,
+        String docId) {
+
+    /** 结果/导出等不需要定位文书与阶段的入口保持兼容。 */
+    public MyTaskAction(String key, String label, boolean enabled, String reason) {
+        this(key, label, enabled, reason, null, null);
+    }
 }
