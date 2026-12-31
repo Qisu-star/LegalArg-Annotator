@@ -1,9 +1,9 @@
 import createClient from 'openapi-fetch'
 import type { paths } from './schema'
 
-const baseUrl = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080/api'
+export const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080/api'
 
-export const api = createClient<paths>({ baseUrl })
+export const api = createClient<paths>({ baseUrl: apiBaseUrl })
 
 export async function getHealth() {
   try {

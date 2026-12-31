@@ -1,46 +1,68 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import PageState from '@/components/PageState.vue'
-import { workspaceMock, type ManagedTask } from '@/mocks/workspace'
+import { listManagedTasks } from '@/api/tasks'
+import type { ManagedTaskItem } from '@/api/tasks'
+import { useSessionStore } from '@/stores/session'
 
 const PAGE_SIZE = 5
-const tasks = ref<ManagedTask[]>([])
+const session = useSessionStore()
+const tasks = ref<ManagedTaskItem[]>([])
 const state = ref<'loading' | 'ready' | 'error'>('loading')
 const errorMessage = ref('')
 const keyword = ref('')
 const page = ref(1)
-
-const filteredTasks = computed(() => {
-  const query = keyword.value.trim().toLowerCase()
-  if (!query) return tasks.value
-  return tasks.value.filter((task) => task.name.toLowerCase().includes(query))
-})
-const pageCount = computed(() => Math.max(1, Math.ceil(filteredTasks.value.length / PAGE_SIZE)))
-const pagedTasks = computed(() => filteredTasks.value.slice((page.value - 1) * PAGE_SIZE, page.value * PAGE_SIZE))
+const total = ref(0)
+const pageCount = computed(() => Math.max(1, Math.ceil(total.value / PAGE_SIZE)))
+let loadSequence = 0
 
 function applyFilter() {
   page.value = 1
+  void loadTasks()
+}
+
+function clearFilter() {
+  keyword.value = ''
+  applyFilter()
 }
 
 function goToPage(next: number) {
   page.value = Math.min(Math.max(next, 1), pageCount.value)
+  void loadTasks()
 }
 
 async function loadTasks() {
+  const sequence = ++loadSequence
   state.value = 'loading'
   try {
-    tasks.value = await workspaceMock.listManagedTasks()
-    page.value = 1
+    const result = await listManagedTasks(session.accessToken, {
+      q: keyword.value.trim() || undefined,
+      page: page.value,
+      pageSize: PAGE_SIZE,
+    })
+    if (sequence !== loadSequence) return
+    tasks.value = result.items
+    total.value = result.total
     state.value = 'ready'
   } catch (error) {
+    if (sequence !== loadSequence) return
     errorMessage.value = error instanceof Error ? error.message : '无法加载任务，请稍后重试'
     state.value = 'error'
   }
 }
 
+function formatDateTime(value: string): string {
+  return value.replace('T', ' ').slice(0, 16)
+}
+
 onMounted(loadTasks)
 
-const exportStatusLabel: Record<string, string> = { completed: '已完成', running: '生成中', failed: '失败' }
+const exportStatusLabel: Record<string, string> = {
+  pending: '排队中',
+  running: '生成中',
+  completed: '已完成',
+  failed: '失败',
+}
 </script>
 
 <template>
@@ -65,7 +87,7 @@ const exportStatusLabel: Record<string, string> = { completed: '已完成', runn
           @input="applyFilter"
         />
       </label>
-      <p class="stage-count" role="status">共 {{ filteredTasks.length }} 项任务</p>
+      <p class="stage-count" role="status">共 {{ total }} 项任务</p>
     </div>
 
     <PageState v-if="state === 'loading'" kind="loading" title="正在加载任务管理列表…" />
@@ -77,18 +99,18 @@ const exportStatusLabel: Record<string, string> = { completed: '已完成', runn
       @retry="loadTasks"
     />
     <PageState
-      v-else-if="!tasks.length"
+      v-else-if="total === 0 && !keyword.trim()"
       kind="empty"
       title="暂无任务"
       description="平台还没有创建任何任务。"
     />
     <PageState
-      v-else-if="!filteredTasks.length"
+      v-else-if="!tasks.length"
       kind="empty"
       title="没有匹配的任务"
       description="换一个任务名称关键词试试。"
     >
-      <button type="button" class="stage-button is-quiet" @click="keyword = ''; applyFilter()">清空筛选</button>
+      <button type="button" class="stage-button is-quiet" @click="clearFilter">清空筛选</button>
     </PageState>
 
     <template v-else>
@@ -107,7 +129,7 @@ const exportStatusLabel: Record<string, string> = { completed: '已完成', runn
             </tr>
           </thead>
           <tbody>
-            <tr v-for="task in pagedTasks" :key="task.id">
+            <tr v-for="task in tasks" :key="task.id">
               <th scope="row">{{ task.name }}</th>
               <td>{{ task.creator }}</td>
               <td>{{ task.annotators.join('、') }}</td>
@@ -118,11 +140,12 @@ const exportStatusLabel: Record<string, string> = { completed: '已完成', runn
                   {{ task.status === 'completed' ? '已完成' : '进行中' }}
                 </span>
               </td>
-              <td class="stage-nowrap">{{ task.createdAt }}</td>
+              <td class="stage-nowrap">{{ formatDateTime(task.createdAt) }}</td>
               <td>
                 <div v-if="task.exports.length" class="export-records">
                   <span v-for="record in task.exports" :key="`${record.format}-${record.createdAt}`" class="stage-chip">
-                    {{ record.format }} · {{ exportStatusLabel[record.status] || record.status }}
+                    {{ record.format }} · {{ exportStatusLabel[record.status] || record.status }} ·
+                    {{ formatDateTime(record.createdAt) }}
                   </span>
                 </div>
                 <span v-else class="stage-muted">暂无导出</span>

@@ -1,0 +1,23 @@
+# 2026-12-31 14:13 — [006/007] 切割阶段草稿、提交与幂等
+
+- 填写人：B / DeepSeek Harness
+- 分支 / 提交：`feat/006-007-annotation-cutting`（堆叠在 004/005 分支上）/ 待建 PR
+- 关联 Spec / AC：
+  - specs/annotation/006-annotation-draft-and-submission.md / AC-01–AC-10（AC-11–AC-13 为 A 工作台）
+  - specs/annotation/007-cutting-workbench.md / AC-03–AC-08（页面 AC 由 A 负责）
+- 完成内容：
+  - 契约新增 `GET /annotations/{taskId}/{docId}/{stage}/mine`、`PUT .../draft`、`POST .../submit` 及切割阶段 Schema；重新生成前端类型。
+  - 新增 `V5__annotation_cutting_submission.sql`：`annotation_draft`、`annotation_slot`、`cutting_version`、`cutting_unit`、`request_idempotency`。
+  - 实现 006/007 后端：草稿隔离、当前有效版本、切割版本追加、阶段锁定/阶段状态查询、无损校验（丢字/重叠/遗漏/越界/空单元/错序 422）、未知字段拒绝、requestId 5 分钟幂等。
+  - 提交事务内通过 `TaskStageGateway` 以 `FOR UPDATE` 锁定阶段行；全部标注员提交后使用条件更新推进 `pending_adjudication`。
+  - annotation 与 task 模块通过 `TaskStageGateway` 交互，annotation 不直接访问 task Repository。
+  - 更新 006/007 验证映射、验收记录与开发计划。
+- 验证：
+  - 后端 `mvn test`：120 tests，0 failures，0 errors（新增 29 条 006/007 用例）。
+  - 前端 `vitest run`：11 files / 48 tests 通过；`vue-tsc --noEmit` 与 `vite build` 通过。
+  - 未连接 MySQL：V5 迁移、行锁并发、真实持久化与 HTTP 安全过滤未集成验证；前端工作台（A 负责）未验收。
+- 遗留 / 下一步：
+  - 阶段 1 的 006 后端只实现 cutting；element/relation 的请求/响应 Schema、校验与版本表随 008/009 扩展。
+  - 打回/取消与 slot 重置依赖 011；本轮未实现，因此 AC-08 未验证。
+  - Spec 006/007 当前仍为草案，合并前需团队确认；004/005 尚未合并，本分支为堆叠分支。
+  - A 的切割工作台 UI 与本地兜底、四态页面仍需在后续阶段接入。

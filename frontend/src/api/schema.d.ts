@@ -233,6 +233,173 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/documents/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 导入文书文件并抽取全文
+         * @description Spec 004 的文书导入与文本抽取接口。支持 .txt（UTF-8）、.docx、.pdf；
+         *     文件类型不支持、文件损坏或抽取结果为空返回 422 VALIDATION_FAILED。
+         *     仅已登录的普通用户可调用；系统管理员返回 403。文本粘贴不经过本接口。
+         *     导入只返回全文，不持久化上传文件或业务对象。
+         */
+        post: operations["importDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents/extract-reasoning": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 从文书全文提取裁判理由范围
+         * @description Spec 004 的裁判理由自动定位接口。普通裁判文书取“本院认为”之后、
+         *     “判决如下”所在句子之前的文本；指导性案例/参考案例取文书自身“裁判理由”节。
+         *     无法可靠定位时返回 warning（并保留可人工修改的结果），由用户在创建任务前校正范围。
+         *     定位结果中的 start/end 是与 fullText 一致的绝对偏移。仅已登录的普通用户可调用。
+         */
+        post: operations["extractReasoning"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/annotations/{taskId}/{docId}/{stage}/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 读取本人在任务/文书/当前阶段的标注状态
+         * @description Spec 006/007 的标注状态读取接口。只有该任务的标注员可调用；管理员、裁定者、专家和
+         *     其他标注员返回 403。请求阶段必须是该文书的当前阶段；阶段处于裁定中时仍可读取，
+         *     但 locked=true、writable=false。首次进入无草稿/无论文版本时返回 200，draft 与
+         *     currentVersion 为 null。阶段 1 当前仅实现 cutting；要素/关系阶段在 008/009 补齐。
+         */
+        get: operations["getMyAnnotationState"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/annotations/{taskId}/{docId}/{stage}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 保存本人当前阶段的草稿
+         * @description Spec 006 BR-02/BR-03 的覆盖式草稿保存。草稿不产生版本、不改变阶段状态，可在
+         *     标注中或待裁定阶段保存；阶段处于裁定中返回 409 STAGE_LOCKED。阶段 1 当前仅支持
+         *     cutting 内容（units）；cutting 草稿可以不完整，但单元必须是合法的全文偏移。
+         */
+        put: operations["saveAnnotationDraft"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/annotations/{taskId}/{docId}/{stage}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 提交当前阶段的完整标注结果
+         * @description Spec 006/007 的提交接口。仅本任务标注员可调用；阶段锁定返回 409 STAGE_LOCKED，
+         *     阶段不匹配或已结束返回 409 STAGE_MISMATCH。提交必须携带本阶段完整结果，切割阶段
+         *     按任务文书的裁判理由范围做无损校验；任何失败都不新增版本、不改变当前有效版本或
+         *     阶段状态。提交成功追加 cutting_version/cutting_unit 并更新 annotation_slot；当
+         *     所有标注员都已有当前有效版本且阶段仍为标注中时，阶段转为待裁定。
+         *     requestId 在 5 分钟内按（用户、资源、requestId）幂等；重放返回首次成功结果。
+         */
+        post: operations["submitAnnotation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 普通用户查看本人参与的任务
+         * @description Spec 005 的“我的任务”。仅返回当前登录普通用户作为创建者、标注员、裁定者或专家参与的任务；
+         *     系统管理员调用返回 403。支持按任务名称子串筛选与分页；按创建时间倒序、创建时间相同按任务
+         *     ID 倒序稳定排序。每项返回我的角色、阶段摘要和入口可用性；不返回文书、标注或裁定内容。
+         */
+        get: operations["listMyTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 管理员查看全部任务元数据
+         * @description Spec 005 的“任务管理”。仅系统管理员可调用。返回任务名称、创建者、标注员、裁定者、专家、
+         *     状态、创建时间和导出记录摘要；不返回文书正文、标注/裁定内容、导出文件内容或下载地址。
+         *     支持按任务名称子串筛选与分页；排序同 GET /tasks/mine（创建时间倒序、同时间任务 ID 倒序）。
+         */
+        get: operations["listManagedTasks"];
+        put?: never;
+        /**
+         * 创建标注任务
+         * @description Spec 004 的任务创建接口。请求必须包含任务名称、有效指南、至少一份文书及其
+         *     已确认的裁判理由范围、至少两名不同标注员、恰好一名裁定者和可选专家。
+         *     任务、成员、文书以及每份文书的切割阶段状态在同一事务中创建；任一步失败回滚。
+         *     创建成功后任务进入切割标注阶段；本操作不要求 requestId。
+         */
+        post: operations["createTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -444,6 +611,223 @@ export interface components {
              * @description 上传资产有效期（上传后 30 分钟）
              */
             expiresAt: string;
+        };
+        DocumentImportResponse: {
+            /** @description 上传文件的原始文件名 */
+            fileName: string;
+            /**
+             * @description 解析时采用的文书格式
+             * @enum {string}
+             */
+            fileType: "txt" | "docx" | "pdf";
+            /** @description 抽取后的文书全文 */
+            fullText: string;
+            /** @description 抽取后全文的字符数 */
+            charCount: number;
+        };
+        ExtractReasoningRequest: {
+            /** @description 待定位的文书全文；粘贴文本与导入文件共用 */
+            fullText: string;
+        };
+        ReasoningExtractionResponse: {
+            /** @description 裁判理由在全文中的起始 UTF-16 偏移（含） */
+            start: number;
+            /** @description 裁判理由在全文中的结束 UTF-16 偏移（不含） */
+            end: number;
+            /** @description fullText 中 [start, end) 的文本 */
+            text: string;
+            /** @description 无法可靠定位时给出的可读提示；为空表示无需提示 */
+            warnings: string[];
+        };
+        /** @description 创建任务时提交的一份文书及其已确认的裁判理由范围。 */
+        CreateTaskDocument: {
+            /** @description 文书名称 */
+            name: string;
+            /** @description 文书全文 */
+            fullText: string;
+            /** @description 裁判理由起始 UTF-16 偏移（含），按 fullText 计算 */
+            reasoningStart: number;
+            /** @description 裁判理由结束 UTF-16 偏移（不含），按 fullText 计算 */
+            reasoningEnd: number;
+        };
+        CreateTaskRequest: {
+            /** @description 任务名称 */
+            name: string;
+            /** @description 选用的已发布指南 ULID */
+            guideId: string;
+            documents: components["schemas"]["CreateTaskDocument"][];
+            /** @description 至少两名不同的普通用户（标注员） */
+            annotatorIds: string[];
+            /** @description 恰好一名普通用户（裁定者）；可与标注员为同一人 */
+            adjudicatorId: string;
+            /** @description 可选专家；必须为具备 expert 权限位的普通用户 */
+            expertId?: string | null;
+        };
+        CreatedDocumentStage: {
+            /** @description 文书 ULID */
+            id: string;
+            /** @description 文书名称 */
+            name: string;
+            /** @description 当前阶段；创建后为 cutting */
+            stage: string;
+            /** @description 当前阶段状态；创建后为 annotating */
+            stageStatus: string;
+        };
+        CreateTaskResponse: {
+            /** @description 任务 ULID */
+            id: string;
+            /** @description 任务名称 */
+            name: string;
+            /** @description 任务状态；创建后为 in_progress */
+            status: string;
+            /** @description 每份文书及其初始阶段状态 */
+            documents: components["schemas"]["CreatedDocumentStage"][];
+            /** @description 不阻断创建的业务提示；例如裁定者同时为标注员 */
+            warnings: string[];
+        };
+        /**
+         * @description 任务整体状态；仅“进行中 / 已完成”
+         * @enum {string}
+         */
+        TaskStatus: "in_progress" | "completed";
+        /**
+         * @description 任务入口类型
+         * @enum {string}
+         */
+        TaskActionKey: "annotate" | "adjudicate" | "comments" | "result" | "export";
+        MyTaskAction: {
+            key: components["schemas"]["TaskActionKey"];
+            /** @description 入口展示文案（如“进入切割标注”） */
+            label: string;
+            /** @description 当前用户在当前阶段是否可执行该入口 */
+            enabled: boolean;
+            /** @description 入口不可用的原因；可用时为空 */
+            reason?: string | null;
+        };
+        MyTaskItem: {
+            id: string;
+            name: string;
+            /** @description 创建者展示名称 */
+            creator: string;
+            /** @description 除创建者外的任务成员展示名称，使用“、”连接 */
+            participants: string;
+            /** @description 当前用户在本任务中的角色展示名称（创建者/标注员/裁定者/专家），可能多个 */
+            roles: string[];
+            status: components["schemas"]["TaskStatus"];
+            /** @description 按当前阶段与阶段状态生成的展示摘要 */
+            stageSummary: string;
+            /**
+             * Format: date-time
+             * @description 任务最近更新时间
+             */
+            updatedAt: string;
+            /** @description 当前用户可看到的任务入口；不可用入口带 reason */
+            actions: components["schemas"]["MyTaskAction"][];
+        };
+        MyTaskPage: {
+            items: components["schemas"]["MyTaskItem"][];
+            total: number;
+            page: number;
+            pageSize: number;
+        };
+        ExportBrief: {
+            /** @description 导出格式（如 XLSX、PNG、JSON）；具体格式由 012 定义 */
+            format: string;
+            /** @enum {string} */
+            status: "pending" | "running" | "completed" | "failed";
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ManagedTaskItem: {
+            id: string;
+            name: string;
+            /** @description 创建者展示名称 */
+            creator: string;
+            /** @description 标注员展示名称 */
+            annotators: string[];
+            /** @description 裁定者展示名称 */
+            adjudicator: string;
+            /** @description 专家展示名称；未配置时为空 */
+            expert: string | null;
+            status: components["schemas"]["TaskStatus"];
+            /** Format: date-time */
+            createdAt: string;
+            /** @description 导出记录摘要；不包含文件内容或下载地址 */
+            exports: components["schemas"]["ExportBrief"][];
+        };
+        ManagedTaskPage: {
+            items: components["schemas"]["ManagedTaskItem"][];
+            total: number;
+            page: number;
+            pageSize: number;
+        };
+        /**
+         * @description 标注阶段；阶段 1 当前只实现 cutting，element/relation 在 008/009 扩展
+         * @enum {string}
+         */
+        AnnotationStage: "cutting" | "element" | "relation";
+        /**
+         * @description 文书某阶段的状态
+         * @enum {string}
+         */
+        AnnotationStageStatus: "annotating" | "pending_adjudication" | "adjudicating" | "completed";
+        WorkbenchDocument: {
+            id: string;
+            name: string;
+            fullText: string;
+            reasoningStart: number;
+            reasoningEnd: number;
+        };
+        CuttingUnit: {
+            /** @description 切割单元起始偏移（含），相对文书全文 */
+            start: number;
+            /** @description 切割单元结束偏移（不含），相对文书全文 */
+            end: number;
+        };
+        CuttingVersionUnit: {
+            start: number;
+            end: number;
+            /** @description 版本内顺序号，从 1 开始 */
+            seq: number;
+        };
+        AnnotationDraftView: {
+            units: components["schemas"]["CuttingUnit"][];
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        AnnotationCuttingVersion: {
+            id: string;
+            /** Format: date-time */
+            submittedAt: string;
+            units: components["schemas"]["CuttingVersionUnit"][];
+        };
+        AnnotationMineResponse: {
+            taskId: string;
+            docId: string;
+            stage: components["schemas"]["AnnotationStage"];
+            stageStatus: components["schemas"]["AnnotationStageStatus"];
+            /** @description 阶段是否处于裁定锁定状态 */
+            locked: boolean;
+            /** @description 当前用户此刻是否可保存草稿或提交 */
+            writable: boolean;
+            document: components["schemas"]["WorkbenchDocument"];
+            /** @description 本人当前草稿；首次进入为 null */
+            draft: components["schemas"]["AnnotationDraftView"] | null;
+            /** @description 本人当前有效版本；首次进入为 null */
+            currentVersion: components["schemas"]["AnnotationCuttingVersion"] | null;
+        };
+        CuttingDraftRequest: {
+            units: components["schemas"]["CuttingUnit"][];
+        };
+        CuttingSubmitRequest: {
+            requestId: components["schemas"]["RequestId"];
+            units: components["schemas"]["CuttingUnit"][];
+        };
+        AnnotationSubmitResponse: {
+            versionId: string;
+            stageStatus: components["schemas"]["AnnotationStageStatus"];
+            /** Format: date-time */
+            submittedAt: string;
         };
     };
     responses: never;
@@ -972,6 +1356,475 @@ export interface operations {
                 };
             };
             /** @description 图示格式、文件或字段非法（VALIDATION_FAILED） */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    importDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description 用户上传的 .txt/.docx/.pdf 裁判文书文件
+                     */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description 抽取成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentImportResponse"];
+                };
+            };
+            /** @description 未认证（UNAUTHENTICATED） */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 系统管理员不可调用（FORBIDDEN） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 文件类型不支持、文件损坏或抽取结果为空（VALIDATION_FAILED） */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    extractReasoning: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtractReasoningRequest"];
+            };
+        };
+        responses: {
+            /** @description 定位结果（可能附带 warning） */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReasoningExtractionResponse"];
+                };
+            };
+            /** @description 未认证（UNAUTHENTICATED） */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 系统管理员不可调用（FORBIDDEN） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 全文为空或请求非法（VALIDATION_FAILED） */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getMyAnnotationState: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: string;
+                docId: string;
+                stage: components["schemas"]["AnnotationStage"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 本人标注状态 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnotationMineResponse"];
+                };
+            };
+            /** @description 未认证（UNAUTHENTICATED） */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 非本任务标注员或系统管理员（FORBIDDEN） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 任务或文书不存在（NOT_FOUND） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 阶段不匹配或尚未轮到该阶段（STAGE_MISMATCH） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    saveAnnotationDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: string;
+                docId: string;
+                stage: components["schemas"]["AnnotationStage"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CuttingDraftRequest"];
+            };
+        };
+        responses: {
+            /** @description 草稿已保存 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnotationDraftView"];
+                };
+            };
+            /** @description 未认证（UNAUTHENTICATED） */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 非本任务标注员或系统管理员（FORBIDDEN） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 任务或文书不存在（NOT_FOUND） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 阶段锁定或阶段不匹配（STAGE_LOCKED / STAGE_MISMATCH） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 草稿结构或切割单元非法（VALIDATION_FAILED） */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    submitAnnotation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: string;
+                docId: string;
+                stage: components["schemas"]["AnnotationStage"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CuttingSubmitRequest"];
+            };
+        };
+        responses: {
+            /** @description 提交成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnotationSubmitResponse"];
+                };
+            };
+            /** @description 未认证（UNAUTHENTICATED） */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 非本任务标注员或系统管理员（FORBIDDEN） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 任务或文书不存在（NOT_FOUND） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 阶段锁定或阶段不匹配（STAGE_LOCKED / STAGE_MISMATCH） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 切割单元丢失/重叠/遗漏/越界/空单元/错序，requestId 或结构非法（VALIDATION_FAILED） */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listMyTasks: {
+        parameters: {
+            query?: {
+                /** @description 任务名称包含匹配关键字 */
+                q?: string;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 本人参与的任务分页列表 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyTaskPage"];
+                };
+            };
+            /** @description 未认证（UNAUTHENTICATED） */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 系统管理员不可查看“我的任务”（FORBIDDEN） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 查询参数非法（VALIDATION_FAILED） */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listManagedTasks: {
+        parameters: {
+            query?: {
+                /** @description 任务名称包含匹配关键字 */
+                q?: string;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 全部任务元数据分页列表 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagedTaskPage"];
+                };
+            };
+            /** @description 未认证（UNAUTHENTICATED） */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 普通用户不可查看全部任务（FORBIDDEN） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 查询参数非法（VALIDATION_FAILED） */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    createTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateTaskRequest"];
+            };
+        };
+        responses: {
+            /** @description 任务创建成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreateTaskResponse"];
+                };
+            };
+            /** @description 未认证（UNAUTHENTICATED） */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 系统管理员不可创建任务（FORBIDDEN） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 字段或业务校验失败（VALIDATION_FAILED） */
             422: {
                 headers: {
                     [name: string]: unknown;

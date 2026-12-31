@@ -1,0 +1,21 @@
+# 2026-12-31 13:50 — [004] 创建标注任务后端与页面接线
+
+- 填写人：B / DeepSeek Harness
+- 分支 / 提交：`feat/004-task-creation` / 待建 PR
+- 关联 Spec / AC：specs/tasks/004-task-creation.md / AC-01–AC-10
+- 完成内容：
+  - 更新 `contracts/openapi.yaml`：新增 `/documents/import`、`/documents/extract-reasoning`、`/tasks` 及对应 Schema，生成前端 API 类型。
+  - 新增 Flyway `V4__task_creation.sql`：`task`、`task_member`、`document`、`document_stage`；创建时写入 creator/annotator/adjudicator/expert 成员和每份文书的初始 `cutting/annotating` 阶段。
+  - 实现 004 后端：纯文本/`.docx`/`.pdf` 导入与动态解析（Apache POI + PDFBox）、裁判理由定位、任务创建校验与原子写入、事务内指南 mark-used。
+  - 在 C 的 user/guide 模块补最小支撑：`GET /users/assignable`、普通用户查询、`GuideService.markUsed`，供 task 模块校验与消费；该部分需 C/A 评审确认。
+  - 将 `TaskCreationView` 从 mock 切换为真实 API，覆盖导入中/导入失败、创建结果 warning 展示，并保留 A 的向导交互结构与样式。
+  - 更新 004 验证映射、验收记录和开发计划。
+- 验证：
+  - 后端 `mvn test`：80 tests，0 failures，0 errors（新增 43 条 004 用例；本机使用 IntelliJ JBR 21 + Maven 3.9.11，release 17，Mockito 需 `-DargLine=-Djdk.attach.allowAttachSelf=true`）。
+  - 前端 `vitest run`：11 files / 46 tests 全部通过；`vue-tsc --noEmit` 通过；`vite build` 通过。
+  - 未连接 MySQL：Flyway V4、数据库级事务回滚、HTTP 安全过滤集成未运行；人工键盘/可访问性验收未执行。
+- 遗留 / 下一步：
+  - 需要 C/A 评审 C 模块内的 assignable、用户查询、mark-used 最小实现；C 后续若另行实现，需先对齐避免重复接口。
+  - A 的 004 模板仍为单文书交互；多文书 UI 待确认。上传原文件不保存。
+  - AC-04 的“创建者与成员在我的任务中可见”依赖 005；继续阶段 1 的 005–007 后端和 005 页面接线。
+  - 阶段 0 计划 `plans/2026-12-26-b-stage0-module-design.md` 的验收注记仍需同步。

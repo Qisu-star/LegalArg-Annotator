@@ -85,6 +85,21 @@ public class GuideService {
         return toDetail(guide);
     }
 
+    /**
+     * 任务创建事务内标记指南已使用；调用方负责事务边界（REQUIRED 会加入调用方事务）。
+     */
+    @Transactional
+    public void markUsed(String id) {
+        Guide guide = guideRepository.selectById(id);
+        if (guide == null) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "指南不存在");
+        }
+        if (!Boolean.TRUE.equals(guide.getUsed())) {
+            guide.setUsed(true);
+            guideRepository.updateById(guide);
+        }
+    }
+
     private void requireAdmin(CurrentUser currentUser) {
         if (currentUser == null || !currentUser.isAdmin()) {
             throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "仅系统管理员可执行该操作");

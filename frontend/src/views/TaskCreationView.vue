@@ -2,8 +2,15 @@
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import PageState from '@/components/PageState.vue'
-import { SAMPLE_DOCUMENT, workspaceMock } from '@/mocks/workspace'
-import type { AssignableUser, ExtractionResult, GuideItem } from '@/mocks/workspace'
+import { listGuides } from '@/api/guides'
+import type { GuideSummary } from '@/api/guides'
+import { createTask, extractReasoning as requestReasoningExtraction, importDocument } from '@/api/tasks'
+import { listAssignableUsers } from '@/api/users'
+import type { AssignableUser } from '@/api/users'
+import { SAMPLE_DOCUMENT } from '@/mocks/workspace'
+import { useSessionStore } from '@/stores/session'
+
+const session = useSessionStore()
 
 const steps = ['选择指南', '导入文书', '提取裁判理由', '分配人员', '确认创建'] as const
 const activeStep = ref(0)
@@ -11,13 +18,15 @@ const stepError = ref('')
 
 const optionsState = ref<'loading' | 'ready' | 'error'>('loading')
 const optionsError = ref('')
-const guides = ref<GuideItem[]>([])
+const guides = ref<GuideSummary[]>([])
 const candidates = ref<AssignableUser[]>([])
 
 const taskName = ref('')
 const guideId = ref('')
 const documentName = ref('')
 const fileName = ref('')
+const importing = ref(false)
+const importError = ref('')
 const fullText = ref('')
 const reasoningText = ref('')
 const reasoningStart = ref(0)
@@ -32,6 +41,7 @@ const expertId = ref('')
 const submitting = ref(false)
 const submitError = ref('')
 const createdTask = ref<{ id: string; name: string } | null>(null)
+const createdWarnings = ref<string[]>([])
 
 const selectedGuide = computed(() => guides.value.find((guide) => guide.id === guideId.value) || null)
 const expertCandidates = computed(() => candidates.value.filter((candidate) => candidate.expertEligible))
@@ -49,7 +59,10 @@ function userName(user: AssignableUser): string {
 async function loadOptions() {
   optionsState.value = 'loading'
   try {
-    const [guideList, userList] = await Promise.all([workspaceMock.listGuides(), workspaceMock.listAssignableUsers()])
+    const [guideList, userList] = await Promise.all([
+      listGuides(session.accessToken),
+      listAssignableUsers(session.accessToken),
+    ])
     guides.value = guideList
     candidates.value = userList
     guideId.value ||= guideList[0]?.id ?? ''
@@ -62,19 +75,26 @@ async function loadOptions() {
 
 onMounted(loadOptions)
 
-function chooseFile(event: Event) {
+async function chooseFile(event: Event) {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
+  importError.value = ''
   if (!file) {
     fileName.value = ''
     return
   }
-  fileName.value = file.name
   if (!documentName.value.trim()) documentName.value = file.name.replace(/\.[^.]+$/, '')
-  if (file.type === 'text/plain' || file.name.toLowerCase().endsWith('.txt')) {
-    void file.text().then((text) => {
-      fullText.value = text
-    })
+  importing.value = true
+  try {
+    const result = await importDocument(file, session.accessToken)
+    fileName.value = result.fileName
+    fullText.value = result.fullText
+    invalidateReasoning()
+    stepError.value = ''
+  } catch (error) {
+    importError.value = error instanceof Error ? error.message : '文书导入失败，请检查文件后重试'
+  } finally {
+    importing.value = false
   }
 }
 
@@ -102,7 +122,7 @@ async function extractReasoning() {
   stepError.value = ''
   extracting.value = true
   try {
-    const result: ExtractionResult = await workspaceMock.extractReasoning(fullText.value)
+    const result = await requestReasoningExtraction(fullText.value, session.accessToken)
     reasoningText.value = result.text
     reasoningStart.value = result.start
     reasoningEnd.value = result.end
@@ -202,20 +222,26 @@ async function submitTask() {
   submitError.value = ''
   submitting.value = true
   try {
-    const result = await workspaceMock.createTask({
-      name: taskName.value.trim(),
-      guideId: selectedGuide.value.id,
-      guideName: `${selectedGuide.value.name} ${selectedGuide.value.version}`,
-      documentName: documentName.value.trim(),
-      fullText: fullText.value,
-      reasoningStart: reasoningStart.value,
-      reasoningEnd: reasoningEnd.value,
-      reasoningText: reasoningText.value.trim(),
-      annotatorIds: [...annotatorIds.value],
-      adjudicatorId: adjudicatorId.value,
-      expertId: expertId.value || null,
-    })
+    const result = await createTask(
+      {
+        name: taskName.value.trim(),
+        guideId: selectedGuide.value.id,
+        documents: [
+          {
+            name: documentName.value.trim(),
+            fullText: fullText.value,
+            reasoningStart: reasoningStart.value,
+            reasoningEnd: reasoningEnd.value,
+          },
+        ],
+        annotatorIds: [...annotatorIds.value],
+        adjudicatorId: adjudicatorId.value,
+        expertId: expertId.value || null,
+      },
+      session.accessToken,
+    )
     createdTask.value = { id: result.id, name: result.name }
+    createdWarnings.value = result.warnings
   } catch (error) {
     submitError.value = error instanceof Error ? error.message : '创建任务失败，请稍后重试；已填写内容已保留。'
   } finally {
@@ -248,6 +274,9 @@ async function submitTask() {
         <div><dt>任务标识</dt><dd class="stage-mono">{{ createdTask.id }}</dd></div>
         <div><dt>初始状态</dt><dd>进行中</dd></div>
       </dl>
+      <div v-if="createdWarnings.length" class="stage-alert is-warning" role="status">
+        <p v-for="warning in createdWarnings" :key="warning">{{ warning }}</p>
+      </div>
       <RouterLink class="stage-button is-primary" to="/my-tasks">返回我的任务</RouterLink>
     </section>
 
@@ -325,8 +354,9 @@ async function submitTask() {
             </label>
             <label class="stage-field">
               <span>上传文书文件</span>
-              <input type="file" accept=".txt,.docx,.pdf" @change="chooseFile" />
-              <small v-if="fileName">已选择：{{ fileName }}</small>
+              <input type="file" accept=".txt,.docx,.pdf" :disabled="importing" @change="chooseFile" />
+              <small v-if="importing">正在导入并抽取全文…</small>
+              <small v-else-if="fileName">已选择：{{ fileName }}</small>
             </label>
             <label class="stage-field stage-field-wide">
               <span>文书全文</span>
@@ -334,11 +364,12 @@ async function submitTask() {
                 v-model="fullText"
                 data-testid="document-text"
                 rows="9"
-                placeholder="粘贴裁判文书全文，或选择纯文本文件导入后核对全文。"
+                placeholder="粘贴裁判文书全文，或选择文件导入后核对全文。"
                 @input="invalidateReasoning"
               />
             </label>
           </div>
+          <p v-if="importError" class="stage-alert is-error" role="alert">{{ importError }}</p>
           <div class="wizard-inline-actions">
             <button type="button" class="stage-button is-secondary" @click="fillSampleDocument">填入示例文书</button>
             <span class="stage-hint">支持纯文本、Word、PDF；导入的全文可在本页手动核对。</span>
