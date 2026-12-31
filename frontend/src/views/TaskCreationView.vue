@@ -56,6 +56,11 @@ function userName(user: AssignableUser): string {
   return user.displayName ? `${user.displayName}（${user.username}）` : user.username
 }
 
+function userIdLabel(userId: string): string {
+  const user = candidates.value.find((candidate) => candidate.id === userId)
+  return user ? userName(user) : '—'
+}
+
 async function loadOptions() {
   optionsState.value = 'loading'
   try {
@@ -481,8 +486,8 @@ async function submitTask() {
                 }}
               </dd>
             </div>
-            <div><dt>裁定者</dt><dd>{{ candidates.find((candidate) => candidate.id === adjudicatorId)?.displayName || '—' }}</dd></div>
-            <div><dt>专家</dt><dd>{{ candidates.find((candidate) => candidate.id === expertId)?.displayName || '未指定' }}</dd></div>
+            <div><dt>裁定者</dt><dd>{{ userIdLabel(adjudicatorId) }}</dd></div>
+            <div><dt>专家</dt><dd>{{ expertId ? userIdLabel(expertId) : '未指定' }}</dd></div>
           </dl>
           <p v-if="submitError" class="stage-alert is-error" role="alert">{{ submitError }}</p>
         </section>
