@@ -105,7 +105,7 @@
 - 前端：`pnpm test`、`pnpm build`（以及类型检查 / lint 脚本）；
 - 人工验收：按各 Spec 的可复现步骤记录环境与结果。
 
-当前状态（2026-12-31）：Spec 001–007 已由用户确认（001–004 于 2026-12-26，005–007 于 2026-12-31）；A/B/C 阶段 1 代码已合并到 `main`。后端 `mvn test` 125 tests 通过（当前 JDK 25 需附加 `-Djdk.attach.allowAttachSelf=true -Dnet.bytebuddy.experimental=true`；项目 release 17）；前端 `pnpm test` 48 条通过、`pnpm build` 通过。已在 `.spike` 的独立临时 MySQL 8.0.46 上验证 Flyway V1–V5、真实 HTTP 注册/登录/权限/指南/任务/切割提交与 requestId 重放，以及真实 API 模式浏览器登录与页面数据加载。完整键盘/读屏人工走查、真实浏览器退出菜单/刷新重登、008/009 的 element/relation 阶段及 012 导出等仍属后续范围；各 Spec 验证映射以具体“自动化/真实联调/未执行”标注为准。
+当前状态（2026-12-31）：Spec 001–007 已由用户确认（001–004 于 2026-12-26，005–007 于 2026-12-31）；A/B/C 阶段 1 代码已合入 `main`（验收修复与凭证保护见开放 PR）。后端 `mvn test` 127 tests 通过（当前 JDK 25 需附加 `-Djdk.attach.allowAttachSelf=true -Dnet.bytebuddy.experimental=true`；项目 release 17）；前端 `pnpm test` 48 条通过、`pnpm build` 通过。已在 `.spike` 的独立临时 MySQL 8.0.46 上验证 Flyway V1–V5、真实 HTTP 注册/登录/权限/指南/任务/切割提交与 requestId 重放，以及真实 API 模式浏览器登录与页面数据加载。`JWT_SECRET`/`ADMIN_PASSWORD` 已移除可用默认值并强制经环境变量或根 `.env` 配置（过短/示例值启动失败）。完整键盘/读屏人工走查、真实浏览器退出菜单/刷新重登、008/009 的 element/relation 阶段及 012 导出等仍属后续范围；各 Spec 验证映射以具体“自动化/真实联调/未执行”标注为准。
 
 ## 变更管理
 

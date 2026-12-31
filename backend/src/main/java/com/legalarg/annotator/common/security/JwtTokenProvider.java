@@ -25,7 +25,18 @@ public class JwtTokenProvider {
     public JwtTokenProvider(
             @Value("${app.jwt.secret}") String secret,
             @Value("${app.jwt.expiry-seconds:86400}") long expirySeconds) {
-        this.key = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
+        if (secret == null || secret.isBlank()) {
+            throw new IllegalStateException("JWT_SECRET 未配置；请在环境变量或仓库根 .env 中设置至少 32 字节的随机密钥");
+        }
+        if (secret.equals("change-me-to-a-long-random-secret-at-least-32-bytes")
+                || secret.startsWith("replace-with-")) {
+            throw new IllegalStateException("JWT_SECRET 仍是示例占位值；请替换为至少 32 字节的随机密钥");
+        }
+        byte[] secretBytes = secret.getBytes(StandardCharsets.UTF_8);
+        if (secretBytes.length < 32) {
+            throw new IllegalStateException("JWT_SECRET 长度不足 32 字节；请使用随机生成的长密钥");
+        }
+        this.key = Keys.hmacShaKeyFor(secretBytes);
         this.expirySeconds = expirySeconds;
     }
 
