@@ -113,6 +113,8 @@
 
 阶段 2 / M2 最终验收（2026-12-31，A 侧检查并通过）：Spec 001–007 状态更新为已验收。PR #17 合并后 `main` 曾因残留 `UserCurrentUserLoader` 与 main 的 `CurrentUserLoader.loadById` 不兼容而编译失败；A 清理重复加载器与测试后恢复。最终门禁：后端 `mvn test` 130 tests、0 failures；前端 `pnpm test` 13 files / 73 tests；`pnpm build` exit 0。最终代码上真实临时 MySQL 8.0.46 + 后端 + API 模式前端 + 无头 Edge 复跑最小闭环通过；待裁定入口（真实 API `adjudicate` enabled/stage/docId + 暂未开放提示）、指南写方法 405、退出 204 通过。已知限制与未执行项：004/005 多文书 UI 与逐文书列表、010/011 裁定/打回与真实“裁定中”锁定、真实浏览器断网本地恢复与完整读屏走查未执行；详见 `plans/2026-12-31-stage2-final-acceptance.md` 与 A 最终验收日志。
 
+阶段 3 A 侧模板（2026-12-31，mock 先行）：按 014–016 草案交付教学 UI 模板与共享组件（教师/学生作业列表、发布作业、教师参考答案详情、学生做作业、结果对比、作业统计），使用合成数据且不修改契约/后端/迁移；014–016 Spec 仍为草案，C 后续用真实教学 API 接入。前端 `pnpm test` 22 files / 104 tests 通过、`pnpm build` exit 0；Mock 模式 1440/1280 浏览器走查无横向溢出。008–012 及 013 图示尚未开始，等待 B 的接口/领域准备冻结与团队确认；详见 `plans/2026-12-31-stage3-teaching-ui-templates.md`。
+
 ## 变更管理
 
 - 需求或行为发生变化时，先修订需求文档并记录变更；若影响 HTTP 契约，先更新 Spec 与 `contracts/openapi.yaml`，再实现。
