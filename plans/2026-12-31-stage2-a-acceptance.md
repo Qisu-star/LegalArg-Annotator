@@ -32,13 +32,13 @@
 - 修复前真实联调记录的缺陷：裁定者显示为“—”，但创建请求中的裁定者正确、任务成员中可见；修复后第二轮最小闭环通过。证据在 ignored `.spike/stage2-minimal-loop*.log` 与 `.spike/stage2-loop-shots`（不提交）。
 - 记录：当前实现提取的文本以“，当事人一方…”开头；用户已确认按 v1.2 指南应排除“本院认为”后接的逗号，暂缓至阶段 2 验收一并修改，见下方待办。
 
-## 阶段 2 验收待办（暂缓修改）
+## 阶段 2 验收修复（已完成）
 
-- [ ] **裁判理由提取排除“本院认为”后接逗号**（用户 2026-12-31 确认，暂不紧急，阶段 2 验收时一并修改）
+- [x] **裁判理由提取排除“本院认为”后接逗号**（用户 2026-12-31 确认，阶段 2 最终验收时完成）
   - 规则：普通文书提取裁判理由时，起止范围应不包含“本院认为”后紧接的逗号；依据《中文裁判文书说理部分法律论证结构标注与图示指南（v1.2）》（`requirements/v1.2 中文裁判文书说理部分法律论证结构标注与图示指南（修订版）.pdf`）及用户确认。按现行口径仍不含“本院认为”四字本身，修正重点是排除后接逗号。
   - 现状：`ReasoningRangeExtractor.extractOrdinary` 从“本院认为”后仅跳过空白，导致结果以全角逗号开头；Spec 004 BR-05/AC-03 与 `ReasoningRangeExtractorTest` 当前也按“包含前导逗号”断言；阶段 2 最小闭环证据中的提取范围 `15 – 105` 与截图同样体现该行为。
   - 修改范围（验收时执行）：先修订 Spec 004 BR-05/AC-03 与相关测试断言，再调整 `ReasoningRangeExtractor` 跳过“本院认为”后的空白及后接逗号（全角/半角及边界情况以指南和测试为准）；同步 `ReasoningRangeExtractorTest`、可能的 `DocumentServiceTest`/`DocumentControllerTest`；重跑后端测试与真实最小闭环，更新阶段 2 验收记录和验证映射。
-  - 本轮仅记录决策与范围，不修改当前提取实现、Spec 或测试。
+  - 完成结果（2026-12-31）：`ReasoningRangeExtractor.extractOrdinary` 现跳过“本院认为”后的空白、紧接的全角/半角逗号及后续空白；Spec 004 BR-05/AC-03、`ReasoningRangeExtractorTest`（新增半角逗号场景）、`DocumentServiceTest`、`DocumentControllerTest` 已同步；最终真实最小闭环提取范围由 `15 – 105` 变为 `16 – 105`，文本以“当事人一方…”起始且无前导逗号。详见 `plans/2026-12-31-stage2-final-acceptance.md` 与 A 最终验收日志。
 
 ## 结果与遗留
 

@@ -1,6 +1,6 @@
 # 005：我的任务与管理员任务管理
 
-> 状态：已确认（2026-12-31，用户确认）
+> 状态：已验收（2026-12-31）
 >
 > 关联事项：需求 v1.1 TSK-01/02、TSK-17–19、TSK-21、TSK-24、USR-11、USR-30/32、§3.3；设计 v1.3 §4.3.4、§4.11、§5.2–5.3；架构 v1.1 §2.4
 
@@ -83,5 +83,6 @@
 ## 验收记录
 
 - 仓库门禁与真实联调（2026-12-31，阶段 2 B 复核）：后端 `mvn test` 127 tests，0 failures，0 errors；前端 13 test files / 65 tests 通过，`vue-tsc --noEmit` 与 `vite build` 通过（B 使用 IntelliJ JBR 21 + Maven 3.9.11，release 17；前端测试在本机 Node 24 需 `NODE_OPTIONS=--no-experimental-webstorage`，详见 `logs/2026-12-31-1527-B-deepseek-harness-006-007-workbench-review.md`）。A 的阶段 1 验收（PR #10）在真实 MySQL/HTTP 上覆盖任务创建后的我的任务与管理员任务列表；A 的 PR #12 在真实 MySQL + 后端 + API 模式前端 + 无头 Edge 中验证从“我的任务”进入切割工作台并完成草稿/提交/重提，新增 `MyTaskAction.stage/docId` 入口目标字段。
+- 阶段 2 最终验收（2026-12-31，A，M2）：后端 130 tests、前端 13 files / 73 tests、`pnpm build` exit 0；最终代码上复跑最小闭环和双标注员提交后的待裁定入口：后端返回 `adjudicate` 的 `enabled/stage/docId` 正确，点击显示“暂未开放”提示且不跳转；指南写方法 405、退出接口 204 也通过。
 - 人工验收：未执行完整键盘/读屏人工走查。
 - 已知限制：当前工作台为单文书视图，`MyTaskItem` 未提供完整逐文书阶段列表（入口目标字段只定位当前动作所对应的文书），多文书切换需在 010/011 后继续确认；`pending_adjudication` 时后端会启用裁定者 `adjudicate` 入口，但 010 裁定工作台尚未实现，当前 `MyTasksView` 只接入切割 annotate 路由，其余可用但尚未接入工作台的入口点击时显示暂未开放提示；`task.status=completed` 推进由 010 负责；打回批注、专家移交依赖 011，导出摘要依赖 012（管理员 exports 仍为空数组）；004 页面多文书 UI 尚未实现；B 复核以 A 的真实浏览器链路记录和 B 的自动化复跑为依据，B 未独立重跑真实浏览器链路。

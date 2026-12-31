@@ -168,15 +168,23 @@ modules/guide/{controller,application,domain,repository,dto,entity}
 - [x] 001：用户实体/仓储、密码哈希、JWT 签发与过滤器、认证接口与测试。
 - [x] 002：权限位领域规则、管理员列表/更新接口与测试；`UserManagementView` 接线。
 - [x] 003：指南实体/仓储、提取/发布/列表/详情接口与测试；`GuideManagementView` 接线。
-- [x] 跑 `mvn test`（37 tests 通过）、`pnpm test`（11 文件 44 条通过）、`pnpm build`（通过）、`pnpm gen:api`（schema 已按生成结果更新）；结果已回填日志与 PR 描述。
+- [x] 跑 `mvn test`（初版 37→43，合并最新 main 后 127 tests 全部通过）、`pnpm test`（初版 44→50，合并最新 main 后 54 条全部通过）、`pnpm build`（通过）、`pnpm gen:api`（schema 已按最新契约重新生成）；结果已回填日志。
+- [x] 验收闭环：修复 002 BR-06（JWT 过滤器按用户 ID 从库刷新当前用户）与 001 退出记录；补 405 不支持方法处理；真实 MySQL 验证 Flyway V1–V5、33 项 HTTP 冒烟、BR-06 实时性、003 AC-05 任务引用 used；Edge E2E 18/18、纯键盘 E2E 20/20；回填 Spec 001–003 验证映射/验收记录。
 
 ## 10. 进度与结果
 
 - 已完成：阶段 1 C 侧 001/002/003 后端实现、契约补充、前端 002/003 接线、Flyway V2/V3、测试与日志。
-- 已验证：后端 `mvn test` 37 tests 全部通过（JDK 17.0.21.1 + Maven 3.9.9）；前端 `pnpm test` 11 文件 44 条通过、`pnpm build` 通过；`pnpm gen:api` 重新生成的 `schema.d.ts` 已提交。受限沙箱运行 Mockito 需 `-Djdk.attach.allowAttachSelf=true`。Spec 验证映射的人工验收项仍待走查。
-- 遗留：第 7 节待确认项评审；014–016 留待阶段 3/4；契约与实现待 A 评审确认。
+- 已验证：合并最新 main（含 B 的 PR #9 `9222f7b`）后，后端 `mvn test` 127 tests 全部通过（JDK 17.0.21.1 + Maven 3.9.9）；前端 `pnpm test` 11 文件 54 条通过、`pnpm build` 通过；`pnpm gen:api` 与最新契约一致。真实 MySQL 验证 Flyway V1–V5、HTTP 冒烟 33/33、BR-06 实时性、003 AC-05；Edge E2E 18/18、键盘 E2E 20/20。受限沙箱运行 Mockito 需 `-Djdk.attach.allowAttachSelf=true`。
+- 遗留：001 最终验收待 A 确认；指南损坏文件二进制解析不在阶段 1 契约范围；第 7 节待确认项评审；014–016 留待阶段 3/4；契约与实现待 A 评审确认。
 
 ## 11. 落地口径（2026-12-27 已实现，提交 A 评审）
 
 - 第 7 节待确认项按如下默认落地：权限位存储为 `user.permissions` 逗号分隔列；指南标签为 `guide.tags_json` 存 `string[]`；JWT 用 HS256 + `JWT_SECRET` + 24h、无状态退出（001 已知限制）；初始管理员由启动引导 `AdminInitializer` 生成（默认 `admin` / `LegalArg2026`，生产必须改）；密码策略为非空（对齐契约 minLength=1）；指南提取为规则式词表匹配；`GET /users` 返回全量（Spec 原文「全部用户」，不分页）。
 - 结构偏离计划 §4.2：`User` 聚合根（实体/仓储/`PermissionPolicy`）落在 `user` 模块，`auth` 依赖 `user`，避免 auth↔user 循环依赖。
+
+## 12. 验收闭环记录（2026-12-31）
+
+- 实现修复：`JwtAuthenticationFilter` 改为解析令牌后按用户 ID 经 `CurrentUserLoader` 读取数据库最新账号类型/权限位（新增 `UserCurrentUserLoader`），用户不存在视为未认证（002 BR-06）；`AuthService.logout` 记录退出日志并由 `AuthController` 传入当前用户（001）。
+- 新增/修改测试：后端 `JwtAuthenticationFilterTest`、`UserCurrentUserLoaderTest`、`AuthControllerTest` 退出用例、指南 405 用例，合并最新 main 后套件共 127 tests；前端补齐 002/003 视图加载/空/失败/保存失败测试，合并最新 main 后套件共 54 tests。
+- 真实环境：MySQL 8.0.46 专用验证库 `legalarg_stage1_verify`（不动原有库）；Flyway V1–V5 成功；HTTP 冒烟 33/33；BR-06 同一旧 token 依库中 account_type 变化 403→200→403、删除用户后 401；003 AC-05 经 B 的 004 任务创建验证 used=true、写方法 405；Edge E2E（`VITE_AUTH_ADAPTER=api`）18/18；纯键盘 E2E 20/20。
+- Spec 状态（C 验收范围）：001 实现中（待 A 验收）；002 已验收；003 已验收（AC-05 已由 B 的 004 任务创建联调验证；损坏文件二进制解析不在阶段 1 契约范围）。详见 `logs/2026-12-31-1440-C-deepseek-harness-stage1-acceptance.md`。
