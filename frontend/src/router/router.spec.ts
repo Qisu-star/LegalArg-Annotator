@@ -81,6 +81,23 @@ describe('路由守卫（Spec 001 AC-04–07、AC-10）', () => {
     })
   })
 
+  it('教师与学生可解析教学模板路由（发布、做作业、结果、统计、详情）', async () => {
+    await loginAs('student01')
+    await router.push('/homework/hw-element-1/do')
+    expect(router.currentRoute.value.name).toBe('homework-do')
+    expect(router.currentRoute.value.params).toMatchObject({ homeworkId: 'hw-element-1' })
+    await router.push('/homework/hw-relation-1/result')
+    expect(router.currentRoute.value.name).toBe('homework-result')
+
+    await loginAs('teacher01')
+    await router.push('/homework/new')
+    expect(router.currentRoute.value.name).toBe('homework-publish')
+    await router.push('/homework/hw-element-1/stats')
+    expect(router.currentRoute.value.name).toBe('homework-stats')
+    await router.push('/homework/hw-relation-1')
+    expect(router.currentRoute.value.name).toBe('homework-detail')
+  })
+
   it('仅有专家权限位的用户不能进入作业列表', async () => {
     await loginAs('expert01')
     await router.push('/homework')

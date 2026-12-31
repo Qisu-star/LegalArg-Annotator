@@ -3,11 +3,16 @@ import AppShell from '@/components/AppShell.vue'
 import AuthView from '@/views/AuthView.vue'
 import CuttingWorkbenchView from '@/views/CuttingWorkbenchView.vue'
 import GuideManagementView from '@/views/GuideManagementView.vue'
+import HomeworkDetailView from '@/views/HomeworkDetailView.vue'
+import HomeworkDoView from '@/views/HomeworkDoView.vue'
+import HomeworkListView from '@/views/HomeworkListView.vue'
+import HomeworkPublishView from '@/views/HomeworkPublishView.vue'
+import HomeworkResultView from '@/views/HomeworkResultView.vue'
+import HomeworkStatsView from '@/views/HomeworkStatsView.vue'
 import MyTasksView from '@/views/MyTasksView.vue'
 import TaskCreationView from '@/views/TaskCreationView.vue'
 import TaskManagementView from '@/views/TaskManagementView.vue'
 import UserManagementView from '@/views/UserManagementView.vue'
-import WorkspacePlaceholder from '@/views/WorkspacePlaceholder.vue'
 import { useSessionStore } from '@/stores/session'
 import { canAccess, type AccessRule } from './access'
 
@@ -96,12 +101,65 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'homework',
         name: 'homework',
-        component: WorkspacePlaceholder,
+        component: HomeworkListView,
         meta: {
           access: 'teaching',
           title: '作业列表',
           description: '教师发布与管理作业，学生作答并查看结果；仅具备教师或学生权限位可见。',
-          nextSpec: 'Spec 014–016 · 教学作业',
+        },
+      },
+      {
+        path: 'homework/new',
+        name: 'homework-publish',
+        component: HomeworkPublishView,
+        meta: {
+          access: 'teaching',
+          title: '发布作业',
+          description: '教师设置命题或关系标注作业及参考答案并发布。',
+        },
+      },
+      {
+        path: 'homework/:homeworkId/do',
+        name: 'homework-do',
+        component: HomeworkDoView,
+        props: true,
+        meta: {
+          access: 'teaching',
+          title: '做作业',
+          description: '学生在预切片段上完成命题或关系标注作业。',
+        },
+      },
+      {
+        path: 'homework/:homeworkId/result',
+        name: 'homework-result',
+        component: HomeworkResultView,
+        props: true,
+        meta: {
+          access: 'teaching',
+          title: '作业结果',
+          description: '学生查看本人作答、参考答案、差异与正确率。',
+        },
+      },
+      {
+        path: 'homework/:homeworkId/stats',
+        name: 'homework-stats',
+        component: HomeworkStatsView,
+        props: true,
+        meta: {
+          access: 'teaching',
+          title: '作业统计',
+          description: '教师查看本人作业的提交人数与平均正确率。',
+        },
+      },
+      {
+        path: 'homework/:homeworkId',
+        name: 'homework-detail',
+        component: HomeworkDetailView,
+        props: true,
+        meta: {
+          access: 'teaching',
+          title: '作业与参考答案',
+          description: '教师查看本人作业、题目与参考答案。',
         },
       },
       {
