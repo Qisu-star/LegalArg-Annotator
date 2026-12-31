@@ -99,6 +99,7 @@ class DocumentServiceTest {
         ReasoningExtractionResponse response = documentService.extractReasoning(text, USER);
 
         assertTrue(response.warnings().isEmpty());
+        assertEquals("被告违约。", response.text());
         assertEquals(text.substring(response.start(), response.end()), response.text());
         assertTrue(response.text().contains("被告违约"));
     }

@@ -1,0 +1,22 @@
+# 2026-12-31 18:55 — [001–007] 阶段 2 最终验收：清理合并残留、修复提取范围并确认 M2
+
+- 填写人：A / DeepSeek Harness
+- 分支 / 提交：`fix/stage2-main-loader-cleanup` / 本次提交（`fix(stage2): 清理合并残留并完成最终验收修复`）
+- 关联 Spec / AC：001–007 阶段 2 / M2 验收；004 BR-05/AC-03、005 AC-05、006/007 前端与提交证据。
+- 完成内容：
+  - PR #17 合并后（main `6805822`）发现 `main` 编译失败：PR 的 `UserCurrentUserLoader.java` 实现旧接口 `load(...)`，与 main 的 `CurrentUserLoader.loadById` 不兼容；main 原有的 `DatabaseCurrentUserLoader` 仍在。已删除重复的 `UserCurrentUserLoader.java` 与 `UserCurrentUserLoaderTest.java`，保留 main 的加载器/过滤器及测试。
+  - 保留 C PR 的有效增量：405 统一处理与测试、退出当前用户日志/控制器与测试、002/003 前端加载/空/失败/保存失败测试。
+  - 完成用户此前确认“阶段 2 验收时一并修改”的裁判理由提取规则（依据指南 v1.2）：普通文书排除“本院认为”后紧接的全角/半角逗号与空白；同步 Spec 004 BR-05/AC-03、`ReasoningRangeExtractor`、`ReasoningRangeExtractorTest`（新增半角逗号+空白用例）、`DocumentServiceTest`、`DocumentControllerTest`。
+  - 2026-12-31 阶段 2 最终验收确认：Spec 001/004/005/006/007 状态更新为已验收（002/003 已在此前验收），`specs/README.md` 索引与当前状态同步；更新 A 验收计划与最终验收计划。
+- 验证：
+  - 后端 `mvn test`（JDK 25；`-DargLine="-Djdk.attach.allowAttachSelf=true -Dnet.bytebuddy.experimental=true"`）：**130 tests，0 failures，0 errors**。
+  - 前端 `pnpm test`：**13 test files / 73 tests 通过**；`pnpm build`（默认 mock 模式）exit 0。
+  - 最终代码真实环境（`.spike` 临时 MySQL 8.0.46 3307 + 后端 8080 + API 模式前端 5173 + 无头 Edge）：
+    - 最小闭环：登录 → 五步向导创建任务 → 我的任务 → 切割工作台合并并提交通过；修复后提取范围 `16 – 105`，文本从“当事人一方…”开始（无前导逗号）；`MINIMAL-LOOP-OK`。
+    - 待裁定入口（在合并后 main 上复测）：双标注员提交后 API 返回 `adjudicate` enabled=true/stage=cutting/docId；真实点击显示“暂未开放：对应工作台将在后续阶段提供”，不跳转；`ADJUDICATE-FEEDBACK-OK`。
+    - 接口回归：指南 `PUT/DELETE` → `405 METHOD_NOT_ALLOWED`；`POST /auth/logout` → 204；`HTTP-405-LOGOUT-OK`。
+  - 真实环境脚本、日志与截图均在 ignored `.spike`（不提交）；早前 A 的 006/007 多轮真实联调证据仍适用。
+- 遗留 / 下一步：
+  - 合并本热修复 PR；合并后再次确认 `main` 门禁（130/73、build）并以此作为后续分支起点。
+  - 阶段 3：008–013 实现与 UI 设计整理、010/011 完成后重新联调裁定/打回/锁定与入口；004/005 多文书 UI、逐文书列表、旧草稿后端清理为后续任务；真实断网本地恢复与完整读屏走查待补。
+  - PR #17 的评审意见（Request changes）被合并操作越过且合并后 main 编译失败；本日志记录清理修复，供团队后续评审流程改进（合并前必须确认门禁通过）。

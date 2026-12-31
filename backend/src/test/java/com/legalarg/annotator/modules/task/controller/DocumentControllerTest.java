@@ -68,14 +68,15 @@ class DocumentControllerTest {
     @DisplayName("AC-03 裁判理由提取接口返回范围与 warning")
     void extractReasoningReturnsRange() throws Exception {
         when(documentService.extractReasoning(any(), any())).thenReturn(
-                new ReasoningExtractionResponse(4, 10, "，被告违约。", List.of()));
+                new ReasoningExtractionResponse(5, 10, "被告违约。", List.of()));
 
         mockMvc.perform(post("/documents/extract-reasoning")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"fullText\":\"本院认为，被告违约。\"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.start").value(4))
+                .andExpect(jsonPath("$.start").value(5))
                 .andExpect(jsonPath("$.end").value(10))
+                .andExpect(jsonPath("$.text").value("被告违约。"))
                 .andExpect(jsonPath("$.warnings").isArray());
     }
 }

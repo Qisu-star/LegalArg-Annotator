@@ -13,7 +13,7 @@ class ReasoningRangeExtractorTest {
     @DisplayName("AC-03 普通裁判文书定位到本院认为之后、判决如下所在句子之前")
     void extractsOrdinaryJudgmentReasoning() {
         String text = "某案。\n\n本院认为，被告未付款，构成违约。\n\n判决如下：一、被告支付。";
-        int expectedStart = text.indexOf("，被告未付款");
+        int expectedStart = text.indexOf("被告未付款");
         int expectedEnd = text.indexOf("。\n\n判决如下") + 1;
 
         ReasoningRangeExtractor.Result result = ReasoningRangeExtractor.extract(text);
@@ -22,7 +22,7 @@ class ReasoningRangeExtractorTest {
         assertEquals(expectedEnd, result.end());
         assertEquals(text.substring(expectedStart, expectedEnd), result.text());
         assertTrue(result.warnings().isEmpty());
-        assertEquals("，被告未付款，构成违约。", result.text());
+        assertEquals("被告未付款，构成违约。", result.text());
     }
 
     @Test
@@ -31,9 +31,20 @@ class ReasoningRangeExtractorTest {
         String text = "本院认为，被告违约。综上，判决如下：支付。";
         ReasoningRangeExtractor.Result result = ReasoningRangeExtractor.extract(text);
 
-        assertEquals("，被告违约。", result.text());
+        assertEquals("被告违约。", result.text());
         assertTrue(result.warnings().isEmpty());
         assertEquals(0, result.end() - result.start() - result.text().length());
+    }
+
+    @Test
+    @DisplayName("AC-03 起始处排除本院认为后的半角逗号与空白")
+    void skipsHalfWidthCommaAndWhitespaceAfterMarker() {
+        String text = "本院认为, 被告违约。判决如下：支付。";
+
+        ReasoningRangeExtractor.Result result = ReasoningRangeExtractor.extract(text);
+
+        assertEquals("被告违约。", result.text());
+        assertTrue(result.warnings().isEmpty());
     }
 
     @Test
@@ -82,7 +93,7 @@ class ReasoningRangeExtractorTest {
     @DisplayName("AC-03 缺少判决如下标记时返回 warning")
     void missingEndMarkerProducesWarning() {
         String text = "本院认为，被告违约。\n\n其余文本。";
-        int expectedStart = text.indexOf("，被告违约");
+        int expectedStart = text.indexOf("被告违约");
 
         ReasoningRangeExtractor.Result result = ReasoningRangeExtractor.extract(text);
 

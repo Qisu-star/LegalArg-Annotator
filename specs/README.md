@@ -27,13 +27,13 @@
 
 | 编号 | 名称 | 模块 | 状态 |
 | --- | --- | --- | --- |
-| 001 | [账号注册登录与登录后导航](./platform/001-account-auth-and-navigation.md) | platform | 实现中（2026-12-31，C 侧后端/联调证据已提交，待 A 验收） |
+| 001 | [账号注册登录与登录后导航](./platform/001-account-auth-and-navigation.md) | platform | 已验收（2026-12-31） |
 | 002 | [用户与权限位管理](./platform/002-user-permission-management.md) | platform | 已验收（2026-12-31） |
 | 003 | [指南管理与查看](./platform/003-guide-management.md) | platform | 已验收（2026-12-31） |
-| 004 | [创建标注任务](./tasks/004-task-creation.md) | tasks | 已确认（2026-12-26） |
-| 005 | [我的任务与管理员任务管理](./tasks/005-my-tasks-and-task-management.md) | tasks | 已确认（2026-12-31） |
-| 006 | [标注草稿、提交与重复提交（三阶段通用）](./annotation/006-annotation-draft-and-submission.md) | annotation | 已确认（2026-12-31） |
-| 007 | [切割工作台](./annotation/007-cutting-workbench.md) | annotation | 已确认（2026-12-31） |
+| 004 | [创建标注任务](./tasks/004-task-creation.md) | tasks | 已验收（2026-12-31） |
+| 005 | [我的任务与管理员任务管理](./tasks/005-my-tasks-and-task-management.md) | tasks | 已验收（2026-12-31） |
+| 006 | [标注草稿、提交与重复提交（三阶段通用）](./annotation/006-annotation-draft-and-submission.md) | annotation | 已验收（2026-12-31） |
+| 007 | [切割工作台](./annotation/007-cutting-workbench.md) | annotation | 已验收（2026-12-31） |
 | 008 | [要素（命题）标注工作台](./annotation/008-element-workbench.md) | annotation | 草案 |
 | 009 | [关系标注工作台](./annotation/009-relation-workbench.md) | annotation | 草案 |
 | 010 | [拼装裁定与确认采纳](./adjudication/010-adjudication-assembly-and-confirm.md) | adjudication | 草案 |
@@ -107,9 +107,11 @@
 
 当前状态（2026-12-31）：Spec 001–007 已由用户确认（001–004 于 2026-12-26，005–007 于 2026-12-31）。A/B/C 阶段 1 代码已合入 `main`；PR #10（验收修复）、PR #11（凭证保护补合）与 PR #12（阶段 2 006/007 切割工作台 UI）均已合并到 `main`。A 侧 PR #12 完成 006/007 切割工作台前端与“我的任务”入口桥接（含 `MyTaskAction.stage/docId` 可选字段）：后端 `mvn test` 127 tests 通过（当前 JDK 25 需附加 `-Djdk.attach.allowAttachSelf=true -Dnet.bytebuddy.experimental=true`；项目 release 17）；前端 `pnpm test` 在 PR #12 为 13 test files / 65 tests 通过；阶段 2 A 侧验收收尾分支 `fix/stage2-a-acceptance` 修复创建任务确认页对无显示名人员展示并补回归测试后为 13 test files / 66 tests 通过，`pnpm build` exit 0。在 `.spike` 独立临时 MySQL 8.0.46 + 带保护后端 + API 模式前端 + 无头 Edge 上，已验证 Flyway V1–V5、真实注册/登录/权限/指南/任务、从“我的任务”进入切割工作台、预切/合并/拆分/撤销重做/清空重置、草稿保存与离开重进恢复、首次提交、另一标注员提交后进入待裁定、再次拆分重提生成新版本、1440/1280 无横向溢出；旧草稿优先于当前有效版本的问题已修复并补回归测试。阶段 2 A 侧验收收尾已通过真实最小闭环：普通用户登录 → 五步向导创建任务（真实裁判理由提取、人员分配）→ 我的任务 → 切割工作台合并并提交，服务端生成当前有效版本且阶段仍为标注中；同时修复确认页无显示名裁定者/专家显示占位符的 UI 缺陷。004/005 的完整验收记录与剩余后端/页面事项仍由 B 收口，C 继续 001–003 回归与教学准备。`JWT_SECRET`/`ADMIN_PASSWORD` 无可用默认值，强制经环境变量或根 `.env` 配置（过短/示例值启动失败）。未执行：完整键盘/读屏人工走查、真实“裁定中”锁定推进（依赖 010/011）、真实浏览器断网本地恢复与退出菜单/刷新重登、008/009 的 element/relation 阶段及 012 导出等；各 Spec 验证映射以具体“自动化/真实联调/未执行”标注为准。
 
-阶段 2 验收待办（用户 2026-12-31 确认，暂缓修改，不阻塞当前开发）：普通文书裁判理由提取应不包含“本院认为”后接的逗号，依据《中文裁判文书说理部分法律论证结构标注与图示指南（v1.2）》；阶段 2 验收时一并修订 Spec 004 BR-05/AC-03、`ReasoningRangeExtractor` 与相关测试，并重跑最小闭环更新验收记录。范围与步骤见 `plans/2026-12-31-stage2-a-acceptance.md` 的“阶段 2 验收待办”一节。
+阶段 2 验收修复（2026-12-31，已完成）：依据 v1.2 指南与用户确认，普通文书裁判理由提取已排除“本院认为”后紧接的全角/半角逗号与空白；Spec 004 BR-05/AC-03、`ReasoningRangeExtractor` 及测试已同步，最终真实最小闭环提取范围为 `16 – 105`（无前导逗号）。原始待办计划见 `plans/2026-12-31-stage2-a-acceptance.md`。
 
 阶段 2 A/B 联调（2026-12-31）：在真实临时 MySQL + main 后端 + API 模式前端 + 无头 Edge 上复现并修复待裁定后裁定者“进入切割裁定”点击无反应；现对暂未接入前端的可用入口点击显示“暂未开放：对应工作台将在后续阶段提供”，不再静默无反应（前端 13 files / 67 tests；后端 127 tests）。多文书逐文书信息/切换、004 多文书 UI、旧草稿后端清理仍为 B 计划待团队确认的后续/已知限制，不阻塞单文书最小闭环；详见 `plans/2026-12-31-stage2-ab-integration.md`。
+
+阶段 2 / M2 最终验收（2026-12-31，A 侧检查并通过）：Spec 001–007 状态更新为已验收。PR #17 合并后 `main` 曾因残留 `UserCurrentUserLoader` 与 main 的 `CurrentUserLoader.loadById` 不兼容而编译失败；A 清理重复加载器与测试后恢复。最终门禁：后端 `mvn test` 130 tests、0 failures；前端 `pnpm test` 13 files / 73 tests；`pnpm build` exit 0。最终代码上真实临时 MySQL 8.0.46 + 后端 + API 模式前端 + 无头 Edge 复跑最小闭环通过；待裁定入口（真实 API `adjudicate` enabled/stage/docId + 暂未开放提示）、指南写方法 405、退出 204 通过。已知限制与未执行项：004/005 多文书 UI 与逐文书列表、010/011 裁定/打回与真实“裁定中”锁定、真实浏览器断网本地恢复与完整读屏走查未执行；详见 `plans/2026-12-31-stage2-final-acceptance.md` 与 A 最终验收日志。
 
 ## 变更管理
 
