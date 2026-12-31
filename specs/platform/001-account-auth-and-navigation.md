@@ -68,19 +68,20 @@
 
 | AC    | 验证方式             | 命令或可复现步骤                                             | 结果 / 证据      |
 | ----- | -------------------- | ------------------------------------------------------------ | ---------------- |
-| AC-01 | API / Contract Test  | 调用注册接口，检查响应与后续登录所得权限位                   | 未执行；待实现   |
-| AC-02 | API / Contract Test  | 连续两次用相同用户名注册，断言第二次 `409 ACCOUNT_TAKEN`     | 未执行；待实现   |
-| AC-03 | API / Contract Test  | 正确与错误凭据各调用一次登录接口，检查状态码、错误码与令牌   | 未执行；待实现   |
-| AC-04 | 组件 / 浏览器测试    | 分别以普通用户与管理员登录，检查默认路由                     | 未执行；待实现   |
-| AC-05 | 组件 / 浏览器测试    | 分别以普通用户、教师、学生、管理员登录，检查导航项集合       | 未执行；待实现   |
-| AC-06 | 组件 / 浏览器测试    | 清空登录态后访问受保护页面与接口，检查跳转与 `401`           | 未执行；待实现   |
-| AC-07 | 组件 / 浏览器测试    | 以普通用户访问管理员地址、以管理员访问 `/my-tasks`，检查拒绝 | 未执行；待实现   |
-| AC-08 | 浏览器人工 / E2E     | 登录后退出，刷新并访问受保护页面，检查重新登录与本地存储     | 未执行；待实现   |
-| AC-09 | 组件 / 人工可访问性  | 键盘完成登录与注册；模拟请求中与失败，检查焦点、标签与错误关联 | 未执行；待实现 |
-| AC-10 | 组件 / 浏览器测试    | 登录后检查账号区 ID/标签/退出菜单与导航高亮；退出后重新访问受保护页面 | 未执行；待实现 |
+| AC-01 | API / Contract Test  | 调用注册接口，检查响应与后续登录所得权限位                   | 自动化通过：AuthServiceTest/AuthControllerTest；真实 HTTP 注册返回 201、普通用户空权限位 |
+| AC-02 | API / Contract Test  | 连续两次用相同用户名注册，断言第二次 `409 ACCOUNT_TAKEN`     | 自动化通过：AuthServiceTest/AuthControllerTest |
+| AC-03 | API / Contract Test  | 正确与错误凭据各调用一次登录接口，检查状态码、错误码与令牌   | 自动化通过：AuthServiceTest/AuthControllerTest/JwtTokenProviderTest；真实 HTTP 登录成功 |
+| AC-04 | 组件 / 浏览器测试    | 分别以普通用户与管理员登录，检查默认路由                     | 组件通过：AuthView.spec/router.spec；真实浏览器：admin→`/tasks`、普通用户→`/my-tasks` |
+| AC-05 | 组件 / 浏览器测试    | 分别以普通用户、教师、学生、管理员登录，检查导航项集合       | 自动化通过：access.spec/AppShell.spec；真实浏览器 admin/普通导航可见 |
+| AC-06 | 组件 / 浏览器测试    | 清空登录态后访问受保护页面与接口，检查跳转与 `401`           | 自动化通过：router.spec/AuthView.spec；真实 HTTP 未认证访问 `/tasks/mine` 返回 401 |
+| AC-07 | 组件 / 浏览器测试    | 以普通用户访问管理员地址、以管理员访问 `/my-tasks`，检查拒绝 | 自动化通过：router.spec/access.spec/AppShell.spec；真实 HTTP 越权返回 403 |
+| AC-08 | 浏览器人工 / E2E     | 登录后退出，刷新并访问受保护页面，检查重新登录与本地存储     | 自动化通过：session.spec/AuthView.spec/AppShell.spec 清理内存与本地存储；真实浏览器退出/刷新未单独执行 |
+| AC-09 | 组件 / 人工可访问性  | 键盘完成登录与注册；模拟请求中与失败，检查焦点、标签与错误关联 | 自动化通过：AuthView.spec（9 条，含字段关联/加载禁用/焦点）；人工可访问性走查未执行 |
+| AC-10 | 组件 / 浏览器测试    | 登录后检查账号区 ID/标签/退出菜单与导航高亮；退出后重新访问受保护页面 | 自动化通过：AppShell.spec/AuthView.spec；真实浏览器账号区与标签可见；真实退出菜单 E2E 未单独执行 |
 
 ## 验收记录
 
-- 仓库门禁（计划 `mvn test`、`pnpm test`、`pnpm build`）：未执行；尚无实现。
-- 人工验收：未执行。
-- 已知限制：登录会话的刷新、令牌过期与撤销细节在设计/契约中进一步明确；本 Spec 只约定当前可见行为。
+- 仓库门禁（2026-12-31，真实 MySQL 8.0.46 临时实例 + JDK 25 运行 release 17）：后端 `mvn test` 125 tests、0 failures、0 errors（需 `-Djdk.attach.allowAttachSelf=true -Dnet.bytebuddy.experimental=true`）；前端测试与 `pnpm build` 见 `specs/README.md` 的当前验收记录。
+- 真实联调：临时 MySQL 上 Flyway V1–V5 全部成功；真实 HTTP 完成注册/登录、管理员登录、未认证 401、越权 403；真实浏览器（API 模式构建）admin 登录进入 `/tasks`，普通用户登录进入 `/my-tasks` 并加载任务数据。
+- 人工验收：未执行完整键盘/读屏走查；真实浏览器退出菜单与刷新后重新登录未单独执行。
+- 已知限制：退出为客户端清除会话 + 服务端无状态 JWT（不吊销令牌），见 `AuthService.logout` 与 `architecture.md`；默认管理员密码/JWT secret 仅供本地，非本地必须环境变量覆盖；刷新后的会话恢复不在本批。

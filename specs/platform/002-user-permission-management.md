@@ -61,17 +61,18 @@
 
 | AC    | 验证方式             | 命令或可复现步骤                                                     | 结果 / 证据      |
 | ----- | -------------------- | -------------------------------------------------------------------- | ---------------- |
-| AC-01 | API / Contract Test  | 提交管理员会话请求用户列表，检查字段集合与敏感字段缺省               | 未执行；待实现   |
-| AC-02 | API / Contract Test  | 分别以普通/教师/学生/专家与匿名请求管理操作，检查 `403`/`401`        | 未执行；待实现   |
-| AC-03 | API + E2E            | 管理员授予教师权限后，以该用户重新请求并检查导航与教师能力           | 未执行；待实现   |
-| AC-04 | API / Contract Test  | 提交允许组合与禁止组合，检查响应和原权限位是否保持不变               | 未执行；待实现   |
-| AC-05 | API + E2E            | 撤销全部权限位后，以该用户检查导航与接口权限                         | 未执行；待实现   |
-| AC-06 | API / Contract Test  | 对管理员账号提交权限位变更，断言拒绝且管理员身份不变                 | 未执行；待实现   |
-| AC-07 | API / Contract Test  | 用不存在用户、未知权限位、错误类型分别请求，检查 `404` 与 `422`      | 未执行；待实现   |
-| AC-08 | 组件 / 人工可访问性  | 模拟加载/非空/空/失败四态；仅用键盘修改权限位并检查错误关联          | 未执行；待实现   |
+| AC-01 | API / Contract Test  | 提交管理员会话请求用户列表，检查字段集合与敏感字段缺省               | 自动化通过：UserAdminServiceTest/UserAdminControllerTest；真实 HTTP `GET /users` 返回用户列表、无哈希 |
+| AC-02 | API / Contract Test  | 分别以普通/教师/学生/专家与匿名请求管理操作，检查 `403`/`401`        | 自动化通过：UserAdminControllerTest；真实 HTTP 普通用户访问管理接口 403 |
+| AC-03 | API + E2E            | 管理员授予教师权限后，以该用户重新请求并检查导航与教师能力           | 自动化通过：UserAdminServiceTest/UserAdminControllerTest + JwtAuthenticationFilterTest（旧 token 按数据库最新权限判定）；真实 HTTP 授予 expert 成功；真实浏览器重新登录后的教师导航未单独执行 |
+| AC-04 | API / Contract Test  | 提交允许组合与禁止组合，检查响应和原权限位是否保持不变               | 自动化通过：PermissionPolicyTest/UserAdminServiceTest/UserAdminControllerTest；真实 HTTP 重复权限位返回 422 |
+| AC-05 | API + E2E            | 撤销全部权限位后，以该用户检查导航与接口权限                         | 自动化通过：UserAdminServiceTest/UserAdminControllerTest 空权限位替换；真实浏览器撤销后导航未单独执行 |
+| AC-06 | API / Contract Test  | 对管理员账号提交权限位变更，断言拒绝且管理员身份不变                 | 自动化通过：UserAdminServiceTest/UserAdminControllerTest；真实 HTTP 管理员账号变更返回 422 |
+| AC-07 | API / Contract Test  | 用不存在用户、未知权限位、错误类型分别请求，检查 `404` 与 `422`      | 自动化通过：PermissionPolicyTest/UserAdminServiceTest/UserAdminControllerTest |
+| AC-08 | 组件 / 人工可访问性  | 模拟加载/非空/空/失败四态；仅用键盘修改权限位并检查错误关联          | 组件通过：UserManagementView.spec；真实浏览器用户列表/权限编辑面板加载；完整键盘走查未执行 |
 
 ## 验收记录
 
-- 仓库门禁（计划 `mvn test`、`pnpm test`、`pnpm build`）：未执行；尚无实现。
-- 人工验收：未执行。
-- 已知限制：用户搜索（P1）、账号创建/删除与密码重置（P2）不在本批；权限位变更对已签发凭据的生效方式以设计/契约实现为准，本 Spec 要求下一次请求按最新权限位判定。
+- 仓库门禁（2026-12-31）：后端 `mvn test` 125 tests 通过（含新增 JWT 过滤器与用户加载回归测试）；前端 `UserManagementView.spec` 3 条通过；完整前端门禁见 `specs/README.md` 当前验收记录。
+- 真实联调：临时 MySQL 上 Flyway V1–V5 成功；真实 HTTP 管理员列表、授予 expert、重复权限位 422、管理员账号 422、普通用户越权 403 通过；真实浏览器管理员打开用户列表。权限变更在旧 token 上立即生效由 `JwtAuthenticationFilterTest` 回归测试验证。
+- 人工验收：未执行完整键盘/读屏走查。
+- 已知限制：用户搜索（P1）、账号创建/删除与密码重置（P2）不在本批；权限位以数据库当前值为准，每次请求加载最新用户；重复权限位按契约 `uniqueItems` 返回 422。
