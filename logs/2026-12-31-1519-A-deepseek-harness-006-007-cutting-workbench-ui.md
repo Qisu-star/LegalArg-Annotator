@@ -1,0 +1,22 @@
+# 2026-12-31 15:19 — [006/007] 交付切割工作台前端与草稿提交流程、补齐任务入口桥接
+
+- 填写人：A / DeepSeek Harness
+- 分支 / 提交：`feat/006-007-cutting-workbench-ui` / 本次提交（`feat(ui): 交付 006/007 切割工作台前端与草稿流程`）
+- 关联 Spec / AC：`specs/annotation/006-annotation-draft-and-submission.md`（AC-01/02/04–07/10–13 的 UI 与集成部分）、`specs/annotation/007-cutting-workbench.md`（AC-01–07/09/10）
+- 完成内容：
+  - 契约/后端桥接：`MyTaskAction` 增加可选 nullable `stage`、`docId`（保留 4 参兼容构造）；`TaskQueryService` 为可用 annotate/adjudicate 入口回填目标阶段与文书；更新 `contracts/openapi.yaml` 并重新生成前端类型；同步任务查询服务/控制器测试。
+  - 前端领域：`domain/cutting.ts` 实现句号/分号一级边界、逗号二级考查点、顿号与双引号内部不切分、一级预切、相邻合并、候选边界拆分、无损校验、问题区间和语义提示。
+  - 前端工作台：`api/annotations.ts` 对接 mine/draft/submit；`CuttingCanvas.vue` 分片渲染与边界按钮；`CuttingWorkbenchView.vue` 三栏布局、合并/拆分/撤销重做/清空/重置、5 秒与失焦自动保存、显式保存、失败本地兜底与恢复/放弃、离开前保存、只读锁定、提交 requestId 与重复提交；新增路由和样式，1440/1280 无横向溢出。
+  - 我的任务入口：`MyTasksView.vue` 点击可用切割 annotate 入口进入 `/my-tasks/:taskId/cutting/:docId`。
+  - 修复联调发现：提交后服务端保留较早草稿时，重新进入误显示旧草稿；加载逻辑改为仅当草稿更新时间晚于当前有效版本提交时间才优先草稿，并补回归测试。
+  - 凭证保护补合：PR #10 合并快照未含其后推送的 `7cb27a1`；单独创建 PR #11（`fix/default-credential-guard`），并在本分支 cherry-pick 为 `36e6ce4`。
+  - 文档：更新 Spec 006/007 验证映射与验收记录、`specs/README.md`、README 当前范围、新增本阶段计划。
+- 验证：
+  - 后端 `mvn test`（JDK 25.0.2；`-DargLine="-Djdk.attach.allowAttachSelf=true -Dnet.bytebuddy.experimental=true"`）：**127 tests，0 failures，0 errors**。
+  - 前端 `pnpm test`：**13 test files / 65 tests 通过**（新增 cutting domain 5 条、工作台 10 条、我的任务入口/路由等）；`pnpm build`（默认 mock 模式）exit 0。
+  - 真实联调（`.spike` 独立临时 MySQL 8.0.46 3307 + 带保护后端 8080 + API 模式前端 5173 + 无头 Edge 真实鼠标事件）：管理员旧默认密码被拒；合成夹具新标注员从“我的任务”进入工作台，初始 3 个一级预切单元无损 100%；合并 3→2、保存草稿、返回再进入恢复 2 单元；二级逗号拆分 2→3 并出现“逗号结尾”软提示且不阻断提交；撤销/重做；清空后禁止提交；重置恢复预切 3 单元；首次提交生成版本且阶段仍“标注中”；第二名标注员通过真实 HTTP 提交后阶段进入待裁定；重新进入显示当前有效版本 2 单元（不再被旧草稿覆盖）；再次拆分为 3 单元重提，`currentVersion.id` 变化、阶段保持待裁定；1440×1000 与 1280×900 无横向溢出。截图与脚本在 ignored `.spike/stage2-shots`、`.spike/cdp-stage2-workbench.mjs`、`.spike/stage2-e2e2.log`，不提交。
+  - 首轮真实链路失败日志 `.spike/stage2-e2e.log` 记录旧草稿优先问题；修复后第二轮 `.spike/stage2-e2e2.log` 输出 `STAGE2-E2E-OK`。
+- 遗留 / 下一步：
+  - 凭证保护 PR #11 需评审合并，合并前 `main` 仍缺少该保护提交；阶段 2 分支已包含。
+  - 真实“裁定中”阶段锁定/推进依赖 010/011，本轮仅组件只读测试与后端自动化 409；006 AC-08 打回重开依赖 011。
+  - 真实浏览器断网/本地兜底未做故障注入，由组件自动化覆盖；完整键盘/读屏人工走查、008–017 功能与图示 UI 设计仍为后续范围。
