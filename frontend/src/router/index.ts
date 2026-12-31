@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory, type RouteRecordRaw, type RouterHistory } from 'vue-router'
 import AppShell from '@/components/AppShell.vue'
 import AuthView from '@/views/AuthView.vue'
+import CuttingWorkbenchView from '@/views/CuttingWorkbenchView.vue'
 import GuideManagementView from '@/views/GuideManagementView.vue'
 import MyTasksView from '@/views/MyTasksView.vue'
 import TaskCreationView from '@/views/TaskCreationView.vue'
@@ -49,6 +50,17 @@ const routes: RouteRecordRaw[] = [
           access: 'normal',
           title: '我的任务',
           description: '查看本人参与的任务、我的角色与下一步入口。',
+        },
+      },
+      {
+        path: 'my-tasks/:taskId/cutting/:docId',
+        name: 'cutting-workbench',
+        component: CuttingWorkbenchView,
+        props: true,
+        meta: {
+          access: 'normal',
+          title: '切割工作台',
+          description: '按两级切割模型合并、拆分和校正切割单元。',
         },
       },
       {

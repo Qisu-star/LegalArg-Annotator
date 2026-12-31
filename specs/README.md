@@ -55,7 +55,7 @@
 
 ## Contract 约定
 
-- **HTTP 基地址统一为 `/api`**；本目录 Spec 的 `Contract 影响` 中列出的路径为相对业务路径（如 `POST /tasks` 对应请求 `/api/tasks`），与设计文档附录 A 保持一致。`contracts/openapi.yaml` 已建立；当前包含健康检查、001 认证、004 的 `GET /users/assignable` 与 012 的图示上传接口；其余 Spec 的实现应与其**同批更新**，字段、Schema 与错误体以 OpenAPI 为权威。
+- **HTTP 基地址统一为 `/api`**；本目录 Spec 的 `Contract 影响` 中列出的路径为相对业务路径（如 `POST /tasks` 对应请求 `/api/tasks`），与设计文档附录 A 保持一致。`contracts/openapi.yaml` 已建立；当前包含健康检查、001–007 的认证/用户/指南/任务/标注切割接口、004 的 `GET /users/assignable` 与 012 的图示上传接口；`MyTaskAction` 另含可选的 `stage`/`docId` 供 006/007 工作台定位（4 参兼容构造保留）。其余 Spec 的实现应与其**同批更新**，字段、Schema 与错误体以 OpenAPI 为权威。
 - 若后续 Spec 与设计文档附录 A 的路径或语义不一致，先在 Contract 评审中确认，再同步修订设计文档；不得以某一方当前代码为默认答案。
 - 认证：需要登录的接口在未认证时返回 `401`；已认证但无权限返回 `403`；资源不存在返回 `404`；状态冲突/并发冲突返回 `409`；输入或业务校验失败返回 `422`。错误体统一为 `{ "code": "...", "message": "...", "details": ... }`（`details` 可为空）。
 - 列表响应统一为 `{ items, total, page, pageSize }`（除非单个 Spec 另有说明）；空结果返回 `200` 和空 `items`，不返回 `404` 或 `500`。
@@ -105,7 +105,7 @@
 - 前端：`pnpm test`、`pnpm build`（以及类型检查 / lint 脚本）；
 - 人工验收：按各 Spec 的可复现步骤记录环境与结果。
 
-当前状态（2026-12-31）：Spec 001–007 已由用户确认（001–004 于 2026-12-26，005–007 于 2026-12-31）；A/B/C 阶段 1 代码已合入 `main`（验收修复与凭证保护见开放 PR）。后端 `mvn test` 127 tests 通过（当前 JDK 25 需附加 `-Djdk.attach.allowAttachSelf=true -Dnet.bytebuddy.experimental=true`；项目 release 17）；前端 `pnpm test` 48 条通过、`pnpm build` 通过。已在 `.spike` 的独立临时 MySQL 8.0.46 上验证 Flyway V1–V5、真实 HTTP 注册/登录/权限/指南/任务/切割提交与 requestId 重放，以及真实 API 模式浏览器登录与页面数据加载。`JWT_SECRET`/`ADMIN_PASSWORD` 已移除可用默认值并强制经环境变量或根 `.env` 配置（过短/示例值启动失败）。完整键盘/读屏人工走查、真实浏览器退出菜单/刷新重登、008/009 的 element/relation 阶段及 012 导出等仍属后续范围；各 Spec 验证映射以具体“自动化/真实联调/未执行”标注为准。
+当前状态（2026-12-31）：Spec 001–007 已由用户确认（001–004 于 2026-12-26，005–007 于 2026-12-31）。A/B/C 阶段 1 代码已合入 `main`；PR #10（验收修复）与 PR #11（凭证保护补合）均已合并到 `main`，阶段 2 分支已同步最新 `main`。阶段 2 A 侧分支 `feat/006-007-cutting-workbench-ui`（PR #12）完成 006/007 切割工作台前端与“我的任务”入口桥接（含 `MyTaskAction.stage/docId` 可选字段）：后端 `mvn test` 127 tests 通过（当前 JDK 25 需附加 `-Djdk.attach.allowAttachSelf=true -Dnet.bytebuddy.experimental=true`；项目 release 17）；前端 `pnpm test` 13 test files / 65 tests 通过、`pnpm build` exit 0。在 `.spike` 独立临时 MySQL 8.0.46 + 带保护后端 + API 模式前端 + 无头 Edge 上，已验证 Flyway V1–V5、真实注册/登录/权限/指南/任务、从“我的任务”进入切割工作台、预切/合并/拆分/撤销重做/清空重置、草稿保存与离开重进恢复、首次提交、另一标注员提交后进入待裁定、再次拆分重提生成新版本、1440/1280 无横向溢出；旧草稿优先于当前有效版本的问题已修复并补回归测试。`JWT_SECRET`/`ADMIN_PASSWORD` 无可用默认值，强制经环境变量或根 `.env` 配置（过短/示例值启动失败）。未执行：完整键盘/读屏人工走查、真实“裁定中”锁定推进（依赖 010/011）、真实浏览器断网本地恢复与退出菜单/刷新重登、008/009 的 element/relation 阶段及 012 导出等；各 Spec 验证映射以具体“自动化/真实联调/未执行”标注为准。
 
 ## 变更管理
 

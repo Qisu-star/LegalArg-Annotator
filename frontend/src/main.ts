@@ -5,6 +5,7 @@ import router from './router'
 import './styles/tokens.css'
 import './styles/app.css'
 import './styles/stage1.css'
+import './styles/cutting-workbench.css'
 
 const app = createApp(App)
 app.use(createPinia())
