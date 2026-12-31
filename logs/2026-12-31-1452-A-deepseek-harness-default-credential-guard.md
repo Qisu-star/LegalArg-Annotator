@@ -1,0 +1,21 @@
+# 2026-12-31 14:52 — [001/002/003] 移除默认 JWT/管理员凭证并增加启动保护
+
+- 填写人：A / DeepSeek Harness
+- 分支 / 提交：fix/stage1-acceptance / 本次提交（fix(auth): 移除默认凭证并增加启动保护）
+- 关联 Spec / AC：001 BR-01/BR-03、002 BR-06；阶段 1 验收安全收尾
+- 完成内容：
+  - `application.yml` 移除 `JWT_SECRET` 与 `ADMIN_PASSWORD` 的可用默认值（空占位）；新增 `spring.config.import: optional:file:./.env[.properties],optional:file:../.env[.properties]`，让本地 `mvn spring-boot:run` 自动读取仓库根 `.env`，同时保留进程环境变量优先。
+  - `JwtTokenProvider` 启动校验：缺失、空白、旧示例值（`change-me...` / `replace-with-*`）或 UTF-8 字节长度不足 32 时抛出 `IllegalStateException`，提示配置 `JWT_SECRET`。
+  - `AdminInitializer` 启动校验：`ADMIN_PASSWORD` 缺失、长度不足 12 或使用旧演示密码 `LegalArg2026` 时抛出 `IllegalStateException`，提示配置 `ADMIN_PASSWORD`；管理员用户名/显示名仍可用 `ADMIN_USERNAME`/`ADMIN_DISPLAY_NAME` 覆盖。
+  - `.env.example` 的 `JWT_SECRET`、`ADMIN_PASSWORD`、`DB_PASSWORD`、`MYSQL_ROOT_PASSWORD` 改为必填空占位并加说明；README 更新快速开始配置、当前范围与保护说明。
+  - `compose.yaml` 要求 `DB_PASSWORD`/`MYSQL_ROOT_PASSWORD` 由 `.env` 提供（缺失/空时 compose 拒绝），MySQL 端口只绑定 `127.0.0.1`，不向局域网暴露。
+  - 本地被忽略 `.env` 已写入随机强的 `JWT_SECRET` 与随机 `ADMIN_PASSWORD`（未在对话/日志中输出值）；前端 mock 演示密码保持不变。旧本地 DB 密码占位未擅自修改，避免与已有 Docker volume 冲突；Docker 端口现已限制在本机。
+  - 测试：`JwtTokenProviderTest` 增加缺失/过短/示例密钥校验；`AdminInitializerTest` 增加缺失/过短/旧默认密码校验，并更新既有测试密码为合法值。
+  - 计划 `plans/2026-12-31-stage1-acceptance-fixes.md`、Spec 001 验收记录与 `specs/README.md` 同步；验收状态更新为后端 127 tests。
+- 验证：
+  - 后端 `mvn test`（JDK 25.0.2；`-DargLine="-Djdk.attach.allowAttachSelf=true -Dnet.bytebuddy.experimental=true"`）：**127 tests，0 failures，0 errors，0 skipped**。
+  - 本地自动加载验证：在 `.spike` 启动独立临时 MySQL 3307（按本地 `.env` 的 DB_NAME/DB_USER/DB_PASSWORD 创建，不改系统 MySQL80/3306），从 `backend/` 直接执行 `mvn spring-boot:run`、不传 DB/JWT/ADMIN 进程环境变量：后端从仓库根 `.env` 自动加载成功启动，`GET /api/health` 200；用本地 `.env` 的随机管理员密码登录 `POST /api/auth/login` 200（admin），旧默认密码 `LegalArg2026` 登录被拒（非 2xx）；临时进程与数据目录已停止/清理。
+  - 启动失败保护验证：以环境变量强制 `JWT_SECRET=too-short` 启动第二实例（18081）时进程退出，日志明确报 `JWT_SECRET 长度不足 32 字节；请使用随机生成的长密钥`。
+  - `docker compose config` exit 0，配置显示 MySQL `host_ip: 127.0.0.1`、`published: "3307"`；本地 `.env` 仍可启动现有 compose 配置（DB 占位因现有 volume 未改，但仅回环监听）。
+  - `git diff --check` exit 0。
+- 遗留 / 下一步：PR 需更新并合并；人工可访问性走查与真实浏览器退出/刷新重登仍为未执行项；本地真实管理员密码请查看被忽略的 `.env`（`ADMIN_PASSWORD`），不要再使用 `LegalArg2026` 登录真实后端。
