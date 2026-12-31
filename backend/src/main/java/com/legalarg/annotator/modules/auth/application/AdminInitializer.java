@@ -29,8 +29,18 @@ public class AdminInitializer implements ApplicationRunner {
             UserRepository userRepository,
             PasswordEncoder passwordEncoder,
             @Value("${app.bootstrap.admin.username:admin}") String username,
-            @Value("${app.bootstrap.admin.password:LegalArg2026}") String password,
+            @Value("${app.bootstrap.admin.password}") String password,
             @Value("${app.bootstrap.admin.display-name:平台管理员}") String displayName) {
+        if (password == null || password.isBlank()) {
+            throw new IllegalStateException(
+                    "ADMIN_PASSWORD 未配置；请在环境变量或仓库根 .env 中设置至少 12 位的初始管理员密码");
+        }
+        if (password.equals("LegalArg2026")) {
+            throw new IllegalStateException("ADMIN_PASSWORD 不能使用旧演示默认密码 LegalArg2026；请设置独立的管理员密码");
+        }
+        if (password.length() < 12) {
+            throw new IllegalStateException("ADMIN_PASSWORD 长度不足 12 位；请设置更强的初始管理员密码");
+        }
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.username = username;

@@ -84,4 +84,4 @@
 - 仓库门禁（2026-12-31，真实 MySQL 8.0.46 临时实例 + JDK 25 运行 release 17）：后端 `mvn test` 125 tests、0 failures、0 errors（需 `-Djdk.attach.allowAttachSelf=true -Dnet.bytebuddy.experimental=true`）；前端测试与 `pnpm build` 见 `specs/README.md` 的当前验收记录。
 - 真实联调：临时 MySQL 上 Flyway V1–V5 全部成功；真实 HTTP 完成注册/登录、管理员登录、未认证 401、越权 403；真实浏览器（API 模式构建）admin 登录进入 `/tasks`，普通用户登录进入 `/my-tasks` 并加载任务数据。
 - 人工验收：未执行完整键盘/读屏走查；真实浏览器退出菜单与刷新后重新登录未单独执行。
-- 已知限制：退出为客户端清除会话 + 服务端无状态 JWT（不吊销令牌），见 `AuthService.logout` 与 `architecture.md`；默认管理员密码/JWT secret 仅供本地，非本地必须环境变量覆盖；刷新后的会话恢复不在本批。
+- 已知限制：退出为客户端清除会话 + 服务端无状态 JWT（不吊销令牌），见 `AuthService.logout` 与 `architecture.md`；`JWT_SECRET`/`ADMIN_PASSWORD` 无可用默认值，必须通过环境变量或仓库根 `.env` 提供（`JWT_SECRET` ≥32 字节，`ADMIN_PASSWORD` ≥12 位且不能为旧演示密码 `LegalArg2026`），后端自动加载根 `.env` 并在缺失/过短/示例值时拒绝启动；刷新后的会话恢复不在本批。
