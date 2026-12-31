@@ -1,7 +1,7 @@
 # 2026-12-31 15:27 — [006/007] 评审 A 的切割工作台 PR #12
 
 - 填写人：B / DeepSeek Harness
-- 分支 / 提交：`docs/stage2-b-prep`（评审记录，仅改计划/日志；A 的代码在 `feat/006-007-cutting-workbench-ui` / PR #12，尚未合并）
+- 分支 / 提交：`docs/stage2-b-prep`（评审记录；A 的代码在 `feat/006-007-cutting-workbench-ui` / PR #12，已于 15:25 合并，本记录为合并后补复核）
 - 关联 Spec / AC：006（AC-01/02/04–07/10–13 的 UI 联调）、007（AC-01–07/09/10）、005 的入口目标字段
 - 完成内容：
   - 审阅 A 的 PR #12（提交 `abda8dd`）：`MyTaskAction.stage/docId` 入口桥接、`MyTasksView` 跳转、切割工作台 UI 与测试、Spec/计划/日志。
@@ -13,6 +13,6 @@
   - 复现说明：本机 DSH 自带 Node 24.21 默认开启实验性 `localStorage`，会让 jsdom 测试中的 `localStorage.clear` 失败；设置 `NODE_OPTIONS=--no-experimental-webstorage` 后全部通过。该现象与 PR 断言无关。
   - A 的 PR 说明提供了独立临时 MySQL + 真实后端 + API 模式前端 + 无头 Edge 的真实链路证据（其本地 ignored `.spike`，未入库）；B 尚未独立复跑该浏览器链路。
 - 遗留 / 下一步：
-  - 等待团队/用户评审并合并 PR #12；B 作为 004–007 验收主责，合并后补 Spec 004–007 的 B 侧确认（A 已更新 006/007，005 的入口目标与页面证据仍需补）。
+  - PR #12 已在 15:25 合并；B 已补 Spec 004/005 的阶段 2 验证记录（见同日阶段 2 收尾日志）。
   - 需确认是否将裁定入口临时禁用、是否补逐文书列表/多文书 UI、是否由 B 后补提交后清理旧草稿。
   - 008–012 的实现计划已完成初稿；Spec 008–012 仍为草案，阶段 2 不实现。
