@@ -13,6 +13,8 @@ import com.legalarg.annotator.modules.user.domain.PermissionPolicy;
 import com.legalarg.annotator.modules.user.entity.User;
 import com.legalarg.annotator.modules.user.repository.UserRepository;
 import java.time.LocalDateTime;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -23,6 +25,8 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class AuthService {
+
+    private static final Logger log = LoggerFactory.getLogger(AuthService.class);
 
     private static final String ACCOUNT_NORMAL = "normal";
 
@@ -80,8 +84,11 @@ public class AuthService {
         return new AuthSession(token, toAuthUser(user));
     }
 
-    public void logout() {
+    public void logout(CurrentUser currentUser) {
         // 无状态 JWT：服务端只记录退出动作，不维护吊销名单（001 已知限制）。
+        if (currentUser != null) {
+            log.info("用户退出登录: userId={}, username={}", currentUser.id(), currentUser.username());
+        }
     }
 
     private CurrentUser toCurrentUser(User user) {

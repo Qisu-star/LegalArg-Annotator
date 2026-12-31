@@ -75,4 +75,37 @@ describe('UserManagementView（Spec 002 接线）', () => {
     expect(wrapper.text()).toContain('服务暂不可用')
     expect(wrapper.findAll('tbody tr')).toHaveLength(0)
   })
+
+  it('加载中显示加载状态', async () => {
+    vi.mocked(usersApi.listUsers).mockImplementation(() => new Promise(() => {}))
+    wrapper = mount(UserManagementView)
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('正在加载用户列表')
+  })
+
+  it('空结果显示空状态说明', async () => {
+    vi.mocked(usersApi.listUsers).mockResolvedValue([])
+    wrapper = mount(UserManagementView)
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('暂无用户')
+    expect(wrapper.findAll('tbody tr')).toHaveLength(0)
+  })
+
+  it('保存失败显示错误并保留用户原有权限位', async () => {
+    vi.mocked(usersApi.updateUserTags).mockRejectedValueOnce(new Error('权限位组合非法'))
+    wrapper = mount(UserManagementView)
+    await flushPromises()
+
+    const userRow = wrapper.findAll('tbody tr').find((row) => row.text().includes('陈一鸣'))!
+    await userRow.get('button').trigger('click')
+    await wrapper.get('[data-permission="teacher"]').setValue(true)
+    await wrapper.findAll('button').find((button) => button.text().includes('保存权限'))!.trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('.stage-editor').exists()).toBe(true)
+    expect(wrapper.text()).toContain('权限位组合非法')
+    expect(wrapper.findAll('tbody tr').find((row) => row.text().includes('陈一鸣'))!.text()).toContain('普通用户')
+  })
 })

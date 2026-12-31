@@ -92,4 +92,34 @@ describe('GuideManagementView（Spec 003 接线）', () => {
 
     expect(wrapper.text()).toContain('已发布《课堂练习指南》v1.0。')
   })
+
+  it('加载中显示加载状态', async () => {
+    await loginAs('user01')
+    vi.mocked(guidesApi.listGuides).mockImplementation(() => new Promise(() => {}))
+    wrapper = mount(GuideManagementView)
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('正在加载指南列表')
+  })
+
+  it('空结果显示空状态说明', async () => {
+    await loginAs('user01')
+    vi.mocked(guidesApi.listGuides).mockResolvedValue([])
+    wrapper = mount(GuideManagementView)
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('暂无指南')
+    expect(wrapper.findAll('.guide-list-item')).toHaveLength(0)
+  })
+
+  it('加载失败显示错误与重试', async () => {
+    await loginAs('user01')
+    vi.mocked(guidesApi.listGuides).mockRejectedValueOnce(new Error('指南服务暂不可用'))
+    wrapper = mount(GuideManagementView)
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('指南加载失败')
+    expect(wrapper.text()).toContain('指南服务暂不可用')
+    expect(wrapper.findAll('.guide-list-item')).toHaveLength(0)
+  })
 })

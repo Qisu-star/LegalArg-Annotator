@@ -5,6 +5,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -102,5 +103,15 @@ class GuideControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content").value("content"))
                 .andExpect(jsonPath("$.tags[0]").value("t"));
+    }
+
+    @Test
+    @DisplayName("003 AC-05 指南不存在修改/删除方法（405）")
+    void guideWriteMethodsNotAllowed() throws Exception {
+        mockMvc.perform(put("/guides/01J0000000000000000000000002")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"x\"}"))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(jsonPath("$.code").value("METHOD_NOT_ALLOWED"));
     }
 }

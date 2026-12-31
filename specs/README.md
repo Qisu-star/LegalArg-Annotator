@@ -27,9 +27,9 @@
 
 | 编号 | 名称 | 模块 | 状态 |
 | --- | --- | --- | --- |
-| 001 | [账号注册登录与登录后导航](./platform/001-account-auth-and-navigation.md) | platform | 已确认（2026-12-26） |
-| 002 | [用户与权限位管理](./platform/002-user-permission-management.md) | platform | 已确认（2026-12-26） |
-| 003 | [指南管理与查看](./platform/003-guide-management.md) | platform | 已确认（2026-12-26） |
+| 001 | [账号注册登录与登录后导航](./platform/001-account-auth-and-navigation.md) | platform | 实现中（2026-12-31，C 侧后端/联调证据已提交，待 A 验收） |
+| 002 | [用户与权限位管理](./platform/002-user-permission-management.md) | platform | 已验收（2026-12-31） |
+| 003 | [指南管理与查看](./platform/003-guide-management.md) | platform | 已验收（2026-12-31） |
 | 004 | [创建标注任务](./tasks/004-task-creation.md) | tasks | 已确认（2026-12-26） |
 | 005 | [我的任务与管理员任务管理](./tasks/005-my-tasks-and-task-management.md) | tasks | 已确认（2026-12-31） |
 | 006 | [标注草稿、提交与重复提交（三阶段通用）](./annotation/006-annotation-draft-and-submission.md) | annotation | 已确认（2026-12-31） |
