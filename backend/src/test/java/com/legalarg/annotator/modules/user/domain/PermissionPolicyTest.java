@@ -36,6 +36,14 @@ class PermissionPolicyTest {
     }
 
     @Test
+    @DisplayName("契约 uniqueItems：重复权限位非法")
+    void rejectsDuplicatePermissions() {
+        assertFalse(PermissionPolicy.isValid(List.of("teacher", "teacher")));
+        assertFalse(PermissionPolicy.isValid(List.of("teacher", "expert", "teacher")));
+        assertFalse(PermissionPolicy.isValid(List.of("student", "student")));
+    }
+
+    @Test
     @DisplayName("AC-05 null 与空集合法")
     void treatsNullAsEmpty() {
         assertTrue(PermissionPolicy.isValid(null));

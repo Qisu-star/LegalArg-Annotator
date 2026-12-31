@@ -1,12 +1,13 @@
 package com.legalarg.annotator.common.security;
 
+import java.util.Optional;
+
 /**
- * 按用户 ID 读取当前用户数据（供 JWT 过滤器在每次请求时刷新账号类型与权限位，002 BR-06）。
+ * 由业务侧提供的最小用户加载端口：按已验签令牌中的用户 ID 读取当前用户与权限。
+ * 认证过滤器只依赖本接口，确保 common 不反向依赖具体业务模块。
  */
 public interface CurrentUserLoader {
 
-    /**
-     * @return 当前用户；用户不存在时返回 null
-     */
-    CurrentUser load(String userId);
+    /** 用户不存在时返回 empty；权限位以数据库当前值为准。 */
+    Optional<CurrentUser> loadById(String userId);
 }

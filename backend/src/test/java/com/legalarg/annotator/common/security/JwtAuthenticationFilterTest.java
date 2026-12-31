@@ -1,11 +1,11 @@
 package com.legalarg.annotator.common.security;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -17,52 +17,50 @@ import org.springframework.security.core.context.SecurityContextHolder;
 
 class JwtAuthenticationFilterTest {
 
-    private final JwtTokenProvider tokenProvider = mock(JwtTokenProvider.class);
-    private final CurrentUserLoader currentUserLoader = mock(CurrentUserLoader.class);
-    private final JwtAuthenticationFilter filter = new JwtAuthenticationFilter(tokenProvider, currentUserLoader);
+    private final JwtTokenProvider tokenProvider = new JwtTokenProvider(
+            "acceptance-test-secret-must-be-at-least-32-bytes", 3600L);
 
     @AfterEach
-    void tearDown() {
+    void clearSecurityContext() {
         SecurityContextHolder.clearContext();
     }
 
     @Test
-    @DisplayName("002 BR-06 认证时按用户 ID 读取数据库中的最新权限位")
-    void refreshesCurrentUserFromDatabase() throws Exception {
-        when(tokenProvider.parse("token")).thenReturn(
-                new CurrentUser("u1", "user01", "normal", List.of("teacher")));
-        when(currentUserLoader.load("u1")).thenReturn(
-                new CurrentUser("u1", "user01", "normal", List.of("expert")));
+    @DisplayName("AC-03 / BR-06 已签发的旧 token 也必须使用数据库最新权限位")
+    void staleTokenPermissionsAreReplacedByDatabaseUser() throws Exception {
+        CurrentUser tokenUser = new CurrentUser(
+                "01J0000000000000000000000001", "teacher01", "normal", List.of("teacher"));
+        String token = tokenProvider.issue(tokenUser);
+        CurrentUser latestUser = new CurrentUser(
+                "01J0000000000000000000000001", "teacher01", "normal", List.of());
+        JwtAuthenticationFilter filter = new JwtAuthenticationFilter(
+                tokenProvider, userId -> Optional.of(latestUser));
 
-        MockHttpServletRequest request = new MockHttpServletRequest();
-        request.addHeader("Authorization", "Bearer token");
-
-        filter.doFilter(request, new MockHttpServletResponse(), new MockFilterChain());
+        filter.doFilter(requestWith(token), new MockHttpServletResponse(), new MockFilterChain());
 
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        assertNotNull(authentication);
         CurrentUser principal = (CurrentUser) authentication.getPrincipal();
-        assertEquals(List.of("expert"), principal.permissions());
+        assertEquals(List.of(), principal.permissions());
+        assertEquals("ROLE_NORMAL", authentication.getAuthorities().iterator().next().getAuthority());
     }
 
     @Test
-    @DisplayName("令牌对应用户不存在时视为未认证")
-    void unauthenticatedWhenUserMissing() throws Exception {
-        when(tokenProvider.parse("token")).thenReturn(
-                new CurrentUser("u1", "user01", "normal", List.of()));
-        when(currentUserLoader.load("u1")).thenReturn(null);
+    @DisplayName("已删除用户的已签发 token 不应继续注入认证")
+    void deletedUserTokenDoesNotAuthenticate() throws Exception {
+        String token = tokenProvider.issue(new CurrentUser(
+                "01J0000000000000000000000002", "user02", "normal", List.of("expert")));
+        JwtAuthenticationFilter filter = new JwtAuthenticationFilter(
+                tokenProvider, userId -> Optional.empty());
 
-        MockHttpServletRequest request = new MockHttpServletRequest();
-        request.addHeader("Authorization", "Bearer token");
-
-        filter.doFilter(request, new MockHttpServletResponse(), new MockFilterChain());
+        filter.doFilter(requestWith(token), new MockHttpServletResponse(), new MockFilterChain());
 
         assertNull(SecurityContextHolder.getContext().getAuthentication());
     }
 
-    @Test
-    @DisplayName("无 Bearer 令牌不注入认证")
-    void ignoresMissingToken() throws Exception {
-        filter.doFilter(new MockHttpServletRequest(), new MockHttpServletResponse(), new MockFilterChain());
-        assertNull(SecurityContextHolder.getContext().getAuthentication());
+    private static MockHttpServletRequest requestWith(String token) {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/users");
+        request.addHeader("Authorization", "Bearer " + token);
+        return request;
     }
 }

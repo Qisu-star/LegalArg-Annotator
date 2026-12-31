@@ -58,13 +58,15 @@ class TaskQueryControllerTest {
                         List.of(new MyTaskItem(
                                 "T1", "任务", "创建者", "参与人", List.of("标注员"), "in_progress",
                                 "切割标注 · 标注中", "2026-12-31T12:00", List.of(
-                                        new MyTaskAction("annotate", "进入切割标注", true, null)))),
+                                        new MyTaskAction("annotate", "进入切割标注", true, null, "cutting", "D1")))),
                         1, 1, 20));
 
         mockMvc.perform(get("/tasks/mine").param("q", "任务").param("page", "1").param("pageSize", "20"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items[0].name").value("任务"))
                 .andExpect(jsonPath("$.items[0].actions[0].enabled").value(true))
+                .andExpect(jsonPath("$.items[0].actions[0].stage").value("cutting"))
+                .andExpect(jsonPath("$.items[0].actions[0].docId").value("D1"))
                 .andExpect(jsonPath("$.items[0].documents").doesNotExist());
     }
 

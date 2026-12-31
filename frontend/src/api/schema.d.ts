@@ -703,6 +703,10 @@ export interface components {
             enabled: boolean;
             /** @description 入口不可用的原因；可用时为空 */
             reason?: string | null;
+            /** @description 可进入的标注/裁定入口对应的阶段；结果、导出或不可用入口为空 */
+            stage?: components["schemas"]["AnnotationStage"] | null;
+            /** @description 可进入的标注/裁定入口对应的文书 ULID；结果、导出或不可用入口为空 */
+            docId?: string | null;
         };
         MyTaskItem: {
             id: string;

@@ -71,6 +71,16 @@ describe('路由守卫（Spec 001 AC-04–07、AC-10）', () => {
     expect(router.currentRoute.value.path).toBe('/homework')
   })
 
+  it('普通用户可解析进入切割工作台路由', async () => {
+    await loginAs('user01')
+    await router.push('/my-tasks/01J0000000000000000000000001/cutting/01J0000000000000000000000002')
+    expect(router.currentRoute.value.name).toBe('cutting-workbench')
+    expect(router.currentRoute.value.params).toMatchObject({
+      taskId: '01J0000000000000000000000001',
+      docId: '01J0000000000000000000000002',
+    })
+  })
+
   it('仅有专家权限位的用户不能进入作业列表', async () => {
     await loginAs('expert01')
     await router.push('/homework')

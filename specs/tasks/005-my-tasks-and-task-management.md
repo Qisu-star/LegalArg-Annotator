@@ -1,6 +1,6 @@
 # 005：我的任务与管理员任务管理
 
-> 状态：草案
+> 状态：已确认（2026-12-31，用户确认）
 >
 > 关联事项：需求 v1.1 TSK-01/02、TSK-17–19、TSK-21、TSK-24、USR-11、USR-30/32、§3.3；设计 v1.3 §4.3.4、§4.11、§5.2–5.3；架构 v1.1 §2.4
 
@@ -70,18 +70,18 @@
 
 | AC    | 验证方式             | 命令或可复现步骤                                                     | 结果 / 证据      |
 | ----- | -------------------- | -------------------------------------------------------------------- | ---------------- |
-| AC-01 | API / Contract Test  | 准备甲参与 A、未参与 B 的数据，请求 `GET /tasks/mine`，检查集合       | 自动化部分通过：TaskQueryServiceTest、TaskQueryControllerTest、MyTasksView.spec；成员关系裁剪逻辑已测，真实数据库与 HTTP 安全过滤集成未执行 |
-| AC-02 | API / Contract Test  | 普通用户请求 `GET /tasks`、管理员请求 `GET /tasks/mine`、匿名请求     | 服务层通过：TaskQueryServiceTest.enforcesRoleSeparation（403/401）；HTTP 过滤集成未执行 |
-| AC-03 | API / Contract Test  | 管理员请求 `GET /tasks`，检查元数据字段与内容字段缺省                 | 自动化部分通过：TaskQueryServiceTest、TaskQueryControllerTest、TaskManagementView.spec；导出摘要当前为空数组（012 未实现） |
+| AC-01 | API / Contract Test  | 准备甲参与 A、未参与 B 的数据，请求 `GET /tasks/mine`，检查集合       | 自动化通过：TaskQueryServiceTest、TaskQueryControllerTest、MyTasksView.spec；A 的阶段 1 验收（PR #10）在真实 MySQL/HTTP 上覆盖普通用户本人任务列表；成员子集裁剪边界由自动化覆盖 |
+| AC-02 | API / Contract Test  | 普通用户请求 `GET /tasks`、管理员请求 `GET /tasks/mine`、匿名请求     | 服务/控制器通过；A 的阶段 1 验收真实 HTTP 覆盖普通用户 403 与未认证 401（管理员调用 `/tasks/mine` 场景未单独复核） |
+| AC-03 | API / Contract Test  | 管理员请求 `GET /tasks`，检查元数据字段与内容字段缺省                 | 自动化通过：TaskQueryServiceTest、TaskQueryControllerTest、TaskManagementView.spec；A 的阶段 1 验收真实 HTTP 覆盖管理员列表元数据；导出摘要仍为空数组（012 未实现） |
 | AC-04 | API / 人工            | 查找删除入口；以创建者/管理员调用删除地址，确认无成功删除与数据保留   | 无删除 operation 与界面入口；TaskManagementView.spec 确认无删除入口；未做数据库保留集成 |
-| AC-05 | API + E2E            | 以不同角色/阶段/打回/完成状态登录，检查角色、细分状态与入口可用性     | 自动化部分通过：TaskQueryServiceTest 覆盖角色/阶段/入口与置灰原因，MyTasksView.spec 覆盖前端展示；打回批注、专家移交依赖 011，导出依赖 012 |
+| AC-05 | API + E2E            | 以不同角色/阶段/打回/完成状态登录，检查角色、细分状态与入口可用性     | 自动化通过：TaskQueryServiceTest 覆盖角色/阶段/入口与置灰原因，MyTasksView.spec 覆盖前端展示；A 的 PR #12 增加 `MyTaskAction.stage/docId`，并经真实 MySQL + 浏览器验证从“我的任务”点击切割标注进入工作台；打回批注/专家移交依赖 011，导出依赖 012 |
 | AC-06 | API / Contract Test  | 构造两份文书任务，分别完成一份与两份，检查任务整体状态               | 未验证；任务整体状态由 010 完成/推进，005 只读取 `task.status` 展示 |
-| AC-07 | API + 组件测试       | 带筛选/分页/无匹配查询，并模拟加载/空/错误状态                      | 自动化部分通过：服务层分页参数校验、TaskQueryControllerTest、MyTasksView/TaskManagementView 的筛选/空/错误状态；真实数据库排序与分页未集成 |
+| AC-07 | API + 组件测试       | 带筛选/分页/无匹配查询，并模拟加载/空/错误状态                      | 自动化通过：服务层分页参数校验、TaskQueryControllerTest、MyTasksView/TaskManagementView 的筛选/空/错误状态；A 的阶段 1 验收真实 HTTP 覆盖我的任务/管理员列表查询，排序与分页边界仍主要依赖自动化 |
 | AC-08 | 组件 / 浏览器测试    | 以管理员与普通用户登录检查导航；仅用键盘操作筛选                   | 沿用 A 的路由/导航权限测试（未改动）；页面筛选控件保留 label 与键盘可用性 |
 | AC-09 | API / 人工            | 查找并尝试人员/文书/指南变更、删除入口，确认任务创建后无可用接口     | 未提供任务人员/文书/指南修改或删除 operation；界面无相关入口；未做数据库级保留集成 |
 
 ## 验收记录
 
-- 仓库门禁（2026-12-31）：后端 `mvn test` 91 tests，0 failures，0 errors（含新增 11 条 005 用例；使用 IntelliJ JBR 21 + Maven 3.9.11，release 17）；前端 11 test files / 48 tests 通过，`vue-tsc --noEmit` 与 `vite build` 通过。
-- 人工验收：未执行。
-- 已知限制：Spec 005 当前仍为草案，需团队确认后合并；`task.status=completed` 的推进由 010 负责，005 仅按存储状态展示；打回批注、专家移交依赖 011，导出摘要依赖 012（当前管理员列表 exports 返回空数组）；真实 MySQL 集成与 HTTP 安全过滤未执行；多文书“我的任务”细分状态按最早未完成阶段汇总展示，界面细节在 006–011 联调时再确认。
+- 仓库门禁与真实联调（2026-12-31，阶段 2 B 复核）：后端 `mvn test` 127 tests，0 failures，0 errors；前端 13 test files / 65 tests 通过，`vue-tsc --noEmit` 与 `vite build` 通过（B 使用 IntelliJ JBR 21 + Maven 3.9.11，release 17；前端测试在本机 Node 24 需 `NODE_OPTIONS=--no-experimental-webstorage`，详见 `logs/2026-12-31-1527-B-deepseek-harness-006-007-workbench-review.md`）。A 的阶段 1 验收（PR #10）在真实 MySQL/HTTP 上覆盖任务创建后的我的任务与管理员任务列表；A 的 PR #12 在真实 MySQL + 后端 + API 模式前端 + 无头 Edge 中验证从“我的任务”进入切割工作台并完成草稿/提交/重提，新增 `MyTaskAction.stage/docId` 入口目标字段。
+- 人工验收：未执行完整键盘/读屏人工走查。
+- 已知限制：当前工作台为单文书视图，`MyTaskItem` 未提供完整逐文书阶段列表（入口目标字段只定位当前动作所对应的文书），多文书切换需在 010/011 后继续确认；`pending_adjudication` 时后端会启用裁定者 `adjudicate` 入口，但 010 裁定工作台尚未实现，当前 `MyTasksView` 只处理切割 annotate 跳转；`task.status=completed` 推进由 010 负责；打回批注、专家移交依赖 011，导出摘要依赖 012（管理员 exports 仍为空数组）；004 页面多文书 UI 尚未实现；B 复核以 A 的真实浏览器链路记录和 B 的自动化复跑为依据，B 未独立重跑真实浏览器链路。

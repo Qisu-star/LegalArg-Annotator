@@ -1452,6 +1452,16 @@ components:
           type: string
           nullable: true
           description: 入口不可用的原因；可用时为空
+        stage:
+          allOf:
+            - $ref: '#/components/schemas/AnnotationStage'
+          nullable: true
+          description: 可进入的标注/裁定入口对应的阶段；结果、导出或不可用入口为空
+        docId:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+          nullable: true
+          description: 可进入的标注/裁定入口对应的文书 ULID；结果、导出或不可用入口为空
     MyTaskItem:
       type: object
       required: [id, name, creator, participants, roles, status, stageSummary, updatedAt, actions]
@@ -1709,5 +1719,4 @@ components:
         submittedAt:
           type: string
           format: date-time
-
 

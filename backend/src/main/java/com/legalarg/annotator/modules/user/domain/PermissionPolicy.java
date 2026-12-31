@@ -35,7 +35,11 @@ public final class PermissionPolicy {
         if (permissions == null || permissions.isEmpty()) {
             return true;
         }
-        return ALLOWED.contains(new HashSet<>(permissions));
+        Set<String> unique = new HashSet<>(permissions);
+        if (unique.size() != permissions.size()) {
+            return false;
+        }
+        return ALLOWED.contains(unique);
     }
 
     /**

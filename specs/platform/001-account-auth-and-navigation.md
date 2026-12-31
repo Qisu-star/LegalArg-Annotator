@@ -1,6 +1,6 @@
 # 001：账号注册登录与登录后导航
 
-> 状态：实现中（2026-12-31；C 侧认证后端与联调证据已提交，待 A 验收）
+> 状态：已确认（2026-12-26，用户确认）
 >
 > 关联事项：需求 v1.1 USR-01、USR-02、USR-04、USR-30–35、§3.3；设计 v1.3 §4.3、§4.11、§5.2；架构 v1.1 §2.4
 
@@ -68,21 +68,20 @@
 
 | AC    | 验证方式             | 命令或可复现步骤                                             | 结果 / 证据      |
 | ----- | -------------------- | ------------------------------------------------------------ | ---------------- |
-| AC-01 | API / Contract Test  | 调用注册接口，检查响应与后续登录所得权限位                   | 通过（2026-12-31 真实 MySQL+HTTP：201、normal、空权限位；AuthServiceTest） |
-| AC-02 | API / Contract Test  | 连续两次用相同用户名注册，断言第二次 `409 ACCOUNT_TAKEN`     | 通过（2026-12-31 真实 HTTP：409 ACCOUNT_TAKEN；AuthServiceTest） |
-| AC-03 | API / Contract Test  | 正确与错误凭据各调用一次登录接口，检查状态码、错误码与令牌   | 通过（2026-12-31 真实 HTTP：200 返回令牌与用户；错误凭据 401 INVALID_CREDENTIALS；AuthServiceTest） |
-| AC-04 | 组件 / 浏览器测试    | 分别以普通用户与管理员登录，检查默认路由                     | 通过（2026-12-31 Edge E2E：普通用户→/my-tasks、管理员→/tasks；router.spec） |
-| AC-05 | 组件 / 浏览器测试    | 分别以普通用户、教师、学生、管理员登录，检查导航项集合       | 通过（2026-12-31 Edge E2E：普通/管理员导航；授予教师后出现作业列表；access.spec/router.spec 覆盖学生/专家） |
-| AC-06 | 组件 / 浏览器测试    | 清空登录态后访问受保护页面与接口，检查跳转与 `401`           | 通过（2026-12-31 E2E 退出/未登录跳登录；真实 HTTP 401 UNAUTHENTICATED） |
-| AC-07 | 组件 / 浏览器测试    | 以普通用户访问管理员地址、以管理员访问 `/my-tasks`，检查拒绝 | 通过（2026-12-31 E2E 普通用户访问 /users 被拒回退；router.spec 管理员访问 /my-tasks 被拒） |
-| AC-08 | 浏览器人工 / E2E     | 登录后退出，刷新并访问受保护页面，检查重新登录与本地存储     | 通过（2026-12-31 E2E 退出后需重新登录；session.spec 断言 localStorage/sessionStorage 为空、退出清空内存会话） |
-| AC-09 | 组件 / 人工可访问性  | 键盘完成登录与注册；模拟请求中与失败，检查焦点、标签与错误关联 | 通过（AuthView.spec 覆盖提交中/失败/字段错误与焦点；2026-12-31 E2E 键盘 Enter 登录） |
-| AC-10 | 组件 / 浏览器测试    | 登录后检查账号区 ID/标签/退出菜单与导航高亮；退出后重新访问受保护页面 | 通过（2026-12-31 E2E 账号区用户名/标签/退出菜单；AppShell.spec 断言当前导航高亮） |
+| AC-01 | API / Contract Test  | 调用注册接口，检查响应与后续登录所得权限位                   | 自动化通过：AuthServiceTest/AuthControllerTest；真实 HTTP 注册返回 201、普通用户空权限位 |
+| AC-02 | API / Contract Test  | 连续两次用相同用户名注册，断言第二次 `409 ACCOUNT_TAKEN`     | 自动化通过：AuthServiceTest/AuthControllerTest |
+| AC-03 | API / Contract Test  | 正确与错误凭据各调用一次登录接口，检查状态码、错误码与令牌   | 自动化通过：AuthServiceTest/AuthControllerTest/JwtTokenProviderTest；真实 HTTP 登录成功 |
+| AC-04 | 组件 / 浏览器测试    | 分别以普通用户与管理员登录，检查默认路由                     | 组件通过：AuthView.spec/router.spec；真实浏览器：admin→`/tasks`、普通用户→`/my-tasks` |
+| AC-05 | 组件 / 浏览器测试    | 分别以普通用户、教师、学生、管理员登录，检查导航项集合       | 自动化通过：access.spec/AppShell.spec；真实浏览器 admin/普通导航可见 |
+| AC-06 | 组件 / 浏览器测试    | 清空登录态后访问受保护页面与接口，检查跳转与 `401`           | 自动化通过：router.spec/AuthView.spec；真实 HTTP 未认证访问 `/tasks/mine` 返回 401 |
+| AC-07 | 组件 / 浏览器测试    | 以普通用户访问管理员地址、以管理员访问 `/my-tasks`，检查拒绝 | 自动化通过：router.spec/access.spec/AppShell.spec；真实 HTTP 越权返回 403 |
+| AC-08 | 浏览器人工 / E2E     | 登录后退出，刷新并访问受保护页面，检查重新登录与本地存储     | 自动化通过：session.spec/AuthView.spec/AppShell.spec 清理内存与本地存储；C 2026-12-31 Edge E2E：登录→退出→再访受保护页需重新登录 |
+| AC-09 | 组件 / 人工可访问性  | 键盘完成登录与注册；模拟请求中与失败，检查焦点、标签与错误关联 | 自动化通过：AuthView.spec（9 条，含字段关联/加载禁用/焦点）；C 2026-12-31 键盘 E2E：Enter 登录与可见焦点（2px 轮廓）通过；读屏走查未执行 |
+| AC-10 | 组件 / 浏览器测试    | 登录后检查账号区 ID/标签/退出菜单与导航高亮；退出后重新访问受保护页面 | 自动化通过：AppShell.spec/AuthView.spec；真实浏览器账号区与标签可见；C 2026-12-31 Edge E2E 验证账号区用户名/标签/退出菜单 |
 
 ## 验收记录
 
-- 仓库门禁（2026-12-31 实测，最新 main + 本次改动）：后端 `mvn test` 127 tests 全部通过（JDK 17.0.21.1 + Maven 3.9.9）；前端 `pnpm test` 54 tests 全部通过（Node 24.22.3 + pnpm 11.28.5）；`pnpm build` 通过。
-- 真实环境验证（2026-12-31，最新 main 上复跑）：MySQL 8.0.46 专用验证库上 Flyway V1–V5 迁移成功；真实 HTTP 冒烟 33/33；Edge 端到端（`VITE_AUTH_ADAPTER=api`）18/18；纯键盘 E2E 20/20（含可见焦点）。
-- 人工验收：已用真实浏览器/键盘走查登录、退出、导航、越权提示与焦点可见；复现步骤见 `logs/2026-12-31-1440-C-deepseek-harness-stage1-acceptance.md`。
-- 说明：本 Spec 验收主责为 A；C 侧（认证后端与登录/导航联调）证据已提交，最终验收由 A 确认。
-- 已知限制：登录会话的刷新、令牌过期与撤销细节在设计/契约中进一步明确；本 Spec 只约定当前可见行为。
+- 仓库门禁（2026-12-31；C 合并最新 main 后复跑）：后端 `mvn test` 129 tests、0 failures、0 errors（JDK 17.0.21.1 + Maven 3.9.9，需 `-Djdk.attach.allowAttachSelf=true`）；前端 `pnpm test` 72 tests 全部通过、`pnpm build` 通过（Node 24.22.3 + pnpm 11.28.5）。
+- 真实联调：A 在 3de40aa 上以真实 MySQL 8.0.46 临时实例验证 Flyway V1–V5、注册/登录/管理员/未认证 401/越权 403 与浏览器登录导航；C 在 9222f7b + C 改动上以专用验证库复验 Flyway V1–V5、HTTP 冒烟 33/33、BR-06 旧 token 实时性（403→200→403→401）、Edge E2E 18/18、纯键盘 E2E 20/20。
+- 人工验收：已执行真实浏览器 E2E（登录/退出/刷新重登/导航/越权提示）与纯键盘 E2E（含可见焦点）；读屏走查未执行。
+- 已知限制：退出为客户端清除会话 + 服务端无状态 JWT（不吊销令牌），见 `AuthService.logout` 与 `architecture.md`；`JWT_SECRET`/`ADMIN_PASSWORD` 无可用默认值，必须通过环境变量或仓库根 `.env` 提供（`JWT_SECRET` ≥32 字节，`ADMIN_PASSWORD` ≥12 位且不能为旧演示密码 `LegalArg2026`），后端自动加载根 `.env` 并在缺失/过短/示例值时拒绝启动；刷新后的会话恢复不在本批。
