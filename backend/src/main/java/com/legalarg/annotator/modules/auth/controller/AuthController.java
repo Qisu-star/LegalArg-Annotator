@@ -1,5 +1,6 @@
 package com.legalarg.annotator.modules.auth.controller;
 
+import com.legalarg.annotator.common.security.CurrentUser;
 import com.legalarg.annotator.modules.auth.application.AuthService;
 import com.legalarg.annotator.modules.auth.dto.AuthSession;
 import com.legalarg.annotator.modules.auth.dto.AuthUser;
@@ -8,6 +9,7 @@ import com.legalarg.annotator.modules.auth.dto.RegisterRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -34,8 +36,8 @@ public class AuthController {
     }
 
     @PostMapping("/logout")
-    public ResponseEntity<Void> logout() {
-        authService.logout();
+    public ResponseEntity<Void> logout(@AuthenticationPrincipal CurrentUser currentUser) {
+        authService.logout(currentUser);
         return ResponseEntity.noContent().build();
     }
 }
