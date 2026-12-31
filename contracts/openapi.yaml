@@ -1,10 +1,11 @@
 openapi: 3.0.3
 info:
   title: LegalArg-Annotator API
-  version: 0.3.0
+  version: 0.6.0
   description: |
-    LegalArg-Annotator 的 HTTP 契约。当前包含健康检查、Spec 001 认证、阶段 0 验收补充的
-    GET /users/assignable（归属 C 的 user 模块）与 012 图示上传接口；后续接口继续按 Spec 增补。
+    LegalArg-Annotator 的 HTTP 契约。当前包含健康检查、Spec 001–005 的认证、用户/指南、
+    任务创建与任务列表接口、006/007 的切割草稿与提交接口，以及 012 图示上传接口；
+    后续接口继续按 Spec 增补。
 servers:
   - url: /api
     description: 本地开发反向代理 / 后端上下文路径
@@ -19,6 +20,12 @@ tags:
     description: 任务结果、图示上传与导出
   - name: guides
     description: 指南提取、发布、列表与详情
+  - name: documents
+    description: 文书导入与裁判理由提取
+  - name: tasks
+    description: 标注任务创建与管理
+  - name: annotations
+    description: 标注草稿、提交与阶段锁定
 paths:
   /health:
     get:
@@ -455,6 +462,466 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+  /documents/import:
+    post:
+      tags: [documents]
+      operationId: importDocument
+      summary: 导入文书文件并抽取全文
+      description: |
+        Spec 004 的文书导入与文本抽取接口。支持 .txt（UTF-8）、.docx、.pdf；
+        文件类型不支持、文件损坏或抽取结果为空返回 422 VALIDATION_FAILED。
+        仅已登录的普通用户可调用；系统管理员返回 403。文本粘贴不经过本接口。
+        导入只返回全文，不持久化上传文件或业务对象。
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: 用户上传的 .txt/.docx/.pdf 裁判文书文件
+      responses:
+        '200':
+          description: 抽取成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentImportResponse'
+        '401':
+          description: 未认证（UNAUTHENTICATED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 系统管理员不可调用（FORBIDDEN）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: 文件类型不支持、文件损坏或抽取结果为空（VALIDATION_FAILED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /documents/extract-reasoning:
+    post:
+      tags: [documents]
+      operationId: extractReasoning
+      summary: 从文书全文提取裁判理由范围
+      description: |
+        Spec 004 的裁判理由自动定位接口。普通裁判文书取“本院认为”之后、
+        “判决如下”所在句子之前的文本；指导性案例/参考案例取文书自身“裁判理由”节。
+        无法可靠定位时返回 warning（并保留可人工修改的结果），由用户在创建任务前校正范围。
+        定位结果中的 start/end 是与 fullText 一致的绝对偏移。仅已登录的普通用户可调用。
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExtractReasoningRequest'
+      responses:
+        '200':
+          description: 定位结果（可能附带 warning）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReasoningExtractionResponse'
+        '401':
+          description: 未认证（UNAUTHENTICATED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 系统管理员不可调用（FORBIDDEN）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: 全文为空或请求非法（VALIDATION_FAILED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /annotations/{taskId}/{docId}/{stage}/mine:
+    get:
+      tags: [annotations]
+      operationId: getMyAnnotationState
+      summary: 读取本人在任务/文书/当前阶段的标注状态
+      description: |
+        Spec 006/007 的标注状态读取接口。只有该任务的标注员可调用；管理员、裁定者、专家和
+        其他标注员返回 403。请求阶段必须是该文书的当前阶段；阶段处于裁定中时仍可读取，
+        但 locked=true、writable=false。首次进入无草稿/无论文版本时返回 200，draft 与
+        currentVersion 为 null。阶段 1 当前仅实现 cutting；要素/关系阶段在 008/009 补齐。
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        - name: docId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        - name: stage
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/AnnotationStage'
+      responses:
+        '200':
+          description: 本人标注状态
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnnotationMineResponse'
+        '401':
+          description: 未认证（UNAUTHENTICATED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 非本任务标注员或系统管理员（FORBIDDEN）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: 任务或文书不存在（NOT_FOUND）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: 阶段不匹配或尚未轮到该阶段（STAGE_MISMATCH）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /annotations/{taskId}/{docId}/{stage}/draft:
+    put:
+      tags: [annotations]
+      operationId: saveAnnotationDraft
+      summary: 保存本人当前阶段的草稿
+      description: |
+        Spec 006 BR-02/BR-03 的覆盖式草稿保存。草稿不产生版本、不改变阶段状态，可在
+        标注中或待裁定阶段保存；阶段处于裁定中返回 409 STAGE_LOCKED。阶段 1 当前仅支持
+        cutting 内容（units）；cutting 草稿可以不完整，但单元必须是合法的全文偏移。
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        - name: docId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        - name: stage
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/AnnotationStage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CuttingDraftRequest'
+      responses:
+        '200':
+          description: 草稿已保存
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnnotationDraftView'
+        '401':
+          description: 未认证（UNAUTHENTICATED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 非本任务标注员或系统管理员（FORBIDDEN）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: 任务或文书不存在（NOT_FOUND）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: 阶段锁定或阶段不匹配（STAGE_LOCKED / STAGE_MISMATCH）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: 草稿结构或切割单元非法（VALIDATION_FAILED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /annotations/{taskId}/{docId}/{stage}/submit:
+    post:
+      tags: [annotations]
+      operationId: submitAnnotation
+      summary: 提交当前阶段的完整标注结果
+      description: |
+        Spec 006/007 的提交接口。仅本任务标注员可调用；阶段锁定返回 409 STAGE_LOCKED，
+        阶段不匹配或已结束返回 409 STAGE_MISMATCH。提交必须携带本阶段完整结果，切割阶段
+        按任务文书的裁判理由范围做无损校验；任何失败都不新增版本、不改变当前有效版本或
+        阶段状态。提交成功追加 cutting_version/cutting_unit 并更新 annotation_slot；当
+        所有标注员都已有当前有效版本且阶段仍为标注中时，阶段转为待裁定。
+        requestId 在 5 分钟内按（用户、资源、requestId）幂等；重放返回首次成功结果。
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        - name: docId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        - name: stage
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/AnnotationStage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CuttingSubmitRequest'
+      responses:
+        '200':
+          description: 提交成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnnotationSubmitResponse'
+        '401':
+          description: 未认证（UNAUTHENTICATED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 非本任务标注员或系统管理员（FORBIDDEN）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: 任务或文书不存在（NOT_FOUND）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: 阶段锁定或阶段不匹配（STAGE_LOCKED / STAGE_MISMATCH）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: 切割单元丢失/重叠/遗漏/越界/空单元/错序，requestId 或结构非法（VALIDATION_FAILED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /tasks/mine:
+    get:
+      tags: [tasks]
+      operationId: listMyTasks
+      summary: 普通用户查看本人参与的任务
+      description: |
+        Spec 005 的“我的任务”。仅返回当前登录普通用户作为创建者、标注员、裁定者或专家参与的任务；
+        系统管理员调用返回 403。支持按任务名称子串筛选与分页；按创建时间倒序、创建时间相同按任务
+        ID 倒序稳定排序。每项返回我的角色、阶段摘要和入口可用性；不返回文书、标注或裁定内容。
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 128
+          description: 任务名称包含匹配关键字
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: pageSize
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: 本人参与的任务分页列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyTaskPage'
+        '401':
+          description: 未认证（UNAUTHENTICATED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 系统管理员不可查看“我的任务”（FORBIDDEN）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: 查询参数非法（VALIDATION_FAILED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /tasks:
+    get:
+      tags: [tasks]
+      operationId: listManagedTasks
+      summary: 管理员查看全部任务元数据
+      description: |
+        Spec 005 的“任务管理”。仅系统管理员可调用。返回任务名称、创建者、标注员、裁定者、专家、
+        状态、创建时间和导出记录摘要；不返回文书正文、标注/裁定内容、导出文件内容或下载地址。
+        支持按任务名称子串筛选与分页；排序同 GET /tasks/mine（创建时间倒序、同时间任务 ID 倒序）。
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 128
+          description: 任务名称包含匹配关键字
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: pageSize
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: 全部任务元数据分页列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ManagedTaskPage'
+        '401':
+          description: 未认证（UNAUTHENTICATED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 普通用户不可查看全部任务（FORBIDDEN）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: 查询参数非法（VALIDATION_FAILED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+    post:
+      tags: [tasks]
+      operationId: createTask
+      summary: 创建标注任务
+      description: |
+        Spec 004 的任务创建接口。请求必须包含任务名称、有效指南、至少一份文书及其
+        已确认的裁判理由范围、至少两名不同标注员、恰好一名裁定者和可选专家。
+        任务、成员、文书以及每份文书的切割阶段状态在同一事务中创建；任一步失败回滚。
+        创建成功后任务进入切割标注阶段；本操作不要求 requestId。
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTaskRequest'
+      responses:
+        '201':
+          description: 任务创建成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateTaskResponse'
+        '401':
+          description: 未认证（UNAUTHENTICATED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 系统管理员不可创建任务（FORBIDDEN）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: 字段或业务校验失败（VALIDATION_FAILED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
 components:
   securitySchemes:
     bearerAuth:
@@ -817,3 +1284,430 @@ components:
           type: string
           format: date-time
           description: 上传资产有效期（上传后 30 分钟）
+    DocumentImportResponse:
+      type: object
+      required: [fileName, fileType, fullText, charCount]
+      properties:
+        fileName:
+          type: string
+          description: 上传文件的原始文件名
+        fileType:
+          type: string
+          enum: [txt, docx, pdf]
+          description: 解析时采用的文书格式
+        fullText:
+          type: string
+          description: 抽取后的文书全文
+        charCount:
+          type: integer
+          minimum: 1
+          description: 抽取后全文的字符数
+    ExtractReasoningRequest:
+      type: object
+      required: [fullText]
+      properties:
+        fullText:
+          type: string
+          minLength: 1
+          description: 待定位的文书全文；粘贴文本与导入文件共用
+    ReasoningExtractionResponse:
+      type: object
+      required: [start, end, text, warnings]
+      properties:
+        start:
+          type: integer
+          minimum: 0
+          description: 裁判理由在全文中的起始 UTF-16 偏移（含）
+        end:
+          type: integer
+          minimum: 0
+          description: 裁判理由在全文中的结束 UTF-16 偏移（不含）
+        text:
+          type: string
+          description: fullText 中 [start, end) 的文本
+        warnings:
+          type: array
+          items:
+            type: string
+          description: 无法可靠定位时给出的可读提示；为空表示无需提示
+    CreateTaskDocument:
+      type: object
+      required: [name, fullText, reasoningStart, reasoningEnd]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: 文书名称
+        fullText:
+          type: string
+          minLength: 1
+          description: 文书全文
+        reasoningStart:
+          type: integer
+          minimum: 0
+          description: 裁判理由起始 UTF-16 偏移（含），按 fullText 计算
+        reasoningEnd:
+          type: integer
+          minimum: 1
+          description: 裁判理由结束 UTF-16 偏移（不含），按 fullText 计算
+      description: 创建任务时提交的一份文书及其已确认的裁判理由范围。
+    CreateTaskRequest:
+      type: object
+      required: [name, guideId, documents, annotatorIds, adjudicatorId]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: 任务名称
+        guideId:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+          description: 选用的已发布指南 ULID
+        documents:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/CreateTaskDocument'
+        annotatorIds:
+          type: array
+          minItems: 2
+          uniqueItems: true
+          items:
+            type: string
+            pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+          description: 至少两名不同的普通用户（标注员）
+        adjudicatorId:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+          description: 恰好一名普通用户（裁定者）；可与标注员为同一人
+        expertId:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+          nullable: true
+          description: 可选专家；必须为具备 expert 权限位的普通用户
+    CreatedDocumentStage:
+      type: object
+      required: [id, name, stage, stageStatus]
+      properties:
+        id:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+          description: 文书 ULID
+        name:
+          type: string
+          description: 文书名称
+        stage:
+          type: string
+          description: 当前阶段；创建后为 cutting
+        stageStatus:
+          type: string
+          description: 当前阶段状态；创建后为 annotating
+    CreateTaskResponse:
+      type: object
+      required: [id, name, status, documents, warnings]
+      properties:
+        id:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+          description: 任务 ULID
+        name:
+          type: string
+          description: 任务名称
+        status:
+          type: string
+          description: 任务状态；创建后为 in_progress
+        documents:
+          type: array
+          items:
+            $ref: '#/components/schemas/CreatedDocumentStage'
+          description: 每份文书及其初始阶段状态
+        warnings:
+          type: array
+          items:
+            type: string
+          description: 不阻断创建的业务提示；例如裁定者同时为标注员
+    TaskStatus:
+      type: string
+      enum: [in_progress, completed]
+      description: 任务整体状态；仅“进行中 / 已完成”
+    TaskActionKey:
+      type: string
+      enum: [annotate, adjudicate, comments, result, export]
+      description: 任务入口类型
+    MyTaskAction:
+      type: object
+      required: [key, label, enabled]
+      properties:
+        key:
+          $ref: '#/components/schemas/TaskActionKey'
+        label:
+          type: string
+          description: 入口展示文案（如“进入切割标注”）
+        enabled:
+          type: boolean
+          description: 当前用户在当前阶段是否可执行该入口
+        reason:
+          type: string
+          nullable: true
+          description: 入口不可用的原因；可用时为空
+    MyTaskItem:
+      type: object
+      required: [id, name, creator, participants, roles, status, stageSummary, updatedAt, actions]
+      properties:
+        id:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        name:
+          type: string
+        creator:
+          type: string
+          description: 创建者展示名称
+        participants:
+          type: string
+          description: 除创建者外的任务成员展示名称，使用“、”连接
+        roles:
+          type: array
+          items:
+            type: string
+          description: 当前用户在本任务中的角色展示名称（创建者/标注员/裁定者/专家），可能多个
+        status:
+          $ref: '#/components/schemas/TaskStatus'
+        stageSummary:
+          type: string
+          description: 按当前阶段与阶段状态生成的展示摘要
+        updatedAt:
+          type: string
+          format: date-time
+          description: 任务最近更新时间
+        actions:
+          type: array
+          items:
+            $ref: '#/components/schemas/MyTaskAction'
+          description: 当前用户可看到的任务入口；不可用入口带 reason
+    MyTaskPage:
+      type: object
+      required: [items, total, page, pageSize]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MyTaskItem'
+        total:
+          type: integer
+          minimum: 0
+        page:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+    ExportBrief:
+      type: object
+      required: [format, status, createdAt]
+      properties:
+        format:
+          type: string
+          description: 导出格式（如 XLSX、PNG、JSON）；具体格式由 012 定义
+        status:
+          type: string
+          enum: [pending, running, completed, failed]
+        createdAt:
+          type: string
+          format: date-time
+    ManagedTaskItem:
+      type: object
+      required: [id, name, creator, annotators, adjudicator, expert, status, createdAt, exports]
+      properties:
+        id:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        name:
+          type: string
+        creator:
+          type: string
+          description: 创建者展示名称
+        annotators:
+          type: array
+          items:
+            type: string
+          description: 标注员展示名称
+        adjudicator:
+          type: string
+          description: 裁定者展示名称
+        expert:
+          type: string
+          nullable: true
+          description: 专家展示名称；未配置时为空
+        status:
+          $ref: '#/components/schemas/TaskStatus'
+        createdAt:
+          type: string
+          format: date-time
+        exports:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExportBrief'
+          description: 导出记录摘要；不包含文件内容或下载地址
+    ManagedTaskPage:
+      type: object
+      required: [items, total, page, pageSize]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ManagedTaskItem'
+        total:
+          type: integer
+          minimum: 0
+        page:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+    AnnotationStage:
+      type: string
+      enum: [cutting, element, relation]
+      description: 标注阶段；阶段 1 当前只实现 cutting，element/relation 在 008/009 扩展
+    AnnotationStageStatus:
+      type: string
+      enum: [annotating, pending_adjudication, adjudicating, completed]
+      description: 文书某阶段的状态
+    WorkbenchDocument:
+      type: object
+      required: [id, name, fullText, reasoningStart, reasoningEnd]
+      properties:
+        id:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        name:
+          type: string
+        fullText:
+          type: string
+        reasoningStart:
+          type: integer
+          minimum: 0
+        reasoningEnd:
+          type: integer
+          minimum: 1
+    CuttingUnit:
+      type: object
+      required: [start, end]
+      additionalProperties: false
+      properties:
+        start:
+          type: integer
+          minimum: 0
+          description: 切割单元起始偏移（含），相对文书全文
+        end:
+          type: integer
+          minimum: 1
+          description: 切割单元结束偏移（不含），相对文书全文
+    CuttingVersionUnit:
+      type: object
+      required: [start, end, seq]
+      properties:
+        start:
+          type: integer
+          minimum: 0
+        end:
+          type: integer
+          minimum: 1
+        seq:
+          type: integer
+          minimum: 1
+          description: 版本内顺序号，从 1 开始
+    AnnotationDraftView:
+      type: object
+      required: [units, updatedAt]
+      properties:
+        units:
+          type: array
+          items:
+            $ref: '#/components/schemas/CuttingUnit'
+        updatedAt:
+          type: string
+          format: date-time
+    AnnotationCuttingVersion:
+      type: object
+      required: [id, submittedAt, units]
+      properties:
+        id:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        submittedAt:
+          type: string
+          format: date-time
+        units:
+          type: array
+          items:
+            $ref: '#/components/schemas/CuttingVersionUnit'
+    AnnotationMineResponse:
+      type: object
+      required: [taskId, docId, stage, stageStatus, locked, writable, document, draft, currentVersion]
+      properties:
+        taskId:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        docId:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        stage:
+          $ref: '#/components/schemas/AnnotationStage'
+        stageStatus:
+          $ref: '#/components/schemas/AnnotationStageStatus'
+        locked:
+          type: boolean
+          description: 阶段是否处于裁定锁定状态
+        writable:
+          type: boolean
+          description: 当前用户此刻是否可保存草稿或提交
+        document:
+          $ref: '#/components/schemas/WorkbenchDocument'
+        draft:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/AnnotationDraftView'
+          description: 本人当前草稿；首次进入为 null
+        currentVersion:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/AnnotationCuttingVersion'
+          description: 本人当前有效版本；首次进入为 null
+    CuttingDraftRequest:
+      type: object
+      required: [units]
+      additionalProperties: false
+      properties:
+        units:
+          type: array
+          items:
+            $ref: '#/components/schemas/CuttingUnit'
+    CuttingSubmitRequest:
+      type: object
+      required: [requestId, units]
+      additionalProperties: false
+      properties:
+        requestId:
+          $ref: '#/components/schemas/RequestId'
+        units:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/CuttingUnit'
+    AnnotationSubmitResponse:
+      type: object
+      required: [versionId, stageStatus, submittedAt]
+      properties:
+        versionId:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        stageStatus:
+          $ref: '#/components/schemas/AnnotationStageStatus'
+        submittedAt:
+          type: string
+          format: date-time
+
+

@@ -69,19 +69,19 @@
 
 | AC    | 验证方式             | 命令或可复现步骤                                                       | 结果 / 证据      |
 | ----- | -------------------- | ---------------------------------------------------------------------- | ---------------- |
-| AC-01 | API / Contract Test  | 用普通用户查询候选列表与名称筛选，检查字段与敏感字段缺省               | 未执行；待实现   |
-| AC-02 | API / Contract Test  | 分别上传 txt/docx/pdf 夹具与非法/损坏文件，检查全文与错误              | 未执行；待实现   |
-| AC-03 | API / Unit Test      | 用普通裁判文书与指导性案例夹具调用提取，检查范围；构造无法定位样本     | 未执行；待实现   |
-| AC-04 | API / Contract Test  | 提交完整合法创建请求，检查成功状态、阶段状态与成员“我的任务”           | 未执行；待实现   |
-| AC-05 | API / Contract Test  | 分别构造人数不足、缺裁定者、不存在用户、无专家位、管理员成员等请求     | 未执行；待实现   |
-| AC-06 | API / Contract Test  | 构造标注员兼裁定者、重复标注员两种请求，检查成功提示与 `422`          | 未执行；待实现   |
-| AC-07 | API / Contract Test  | 提交含两份文书的任务，检查两份文书阶段状态及失败回滚                   | 未执行；待实现   |
-| AC-08 | API / Contract Test  | 提交越界、零长度、反向范围的裁判理由，检查 `422` 且无任务             | 未执行；待实现   |
-| AC-09 | 组件 / 人工可访问性  | 在向导中逐步跳过必填项、模拟提交中与失败，检查错误关联与输入保留       | 未执行；待实现   |
-| AC-10 | API / Contract Test  | 匿名与管理员调用创建相关接口；检查 `401`/`403` 与最小字段返回          | 未执行；待实现   |
+| AC-01 | API / Contract Test  | 用普通用户查询候选列表与名称筛选，检查字段与敏感字段缺省               | 自动化部分通过：UserQueryControllerTest / UserQueryServiceTest（4 条）及页面候选加载；真实数据库筛选与 HTTP 安全过滤待集成验证 |
+| AC-02 | API / Contract Test  | 分别上传 txt/docx/pdf 夹具与非法/损坏文件，检查全文与错误              | 自动化通过：DocumentTextExtractorTest（6）、DocumentServiceTest（7）、DocumentControllerTest（2） |
+| AC-03 | API / Unit Test      | 用普通裁判文书与指导性案例夹具调用提取，检查范围；构造无法定位样本     | 自动化通过：ReasoningRangeExtractorTest（7）、DocumentServiceTest、DocumentControllerTest |
+| AC-04 | API / Contract Test  | 提交完整合法创建请求，检查成功状态、阶段状态与成员“我的任务”           | 自动化部分通过：TaskServiceTest（11）、TaskControllerTest（2）；成员“我的任务”可见性待 005 |
+| AC-05 | API / Contract Test  | 分别构造人数不足、缺裁定者、不存在用户、无专家位、管理员成员等请求     | 自动化通过（服务/控制器）：TaskServiceTest、TaskControllerTest；数据库回滚待集成 |
+| AC-06 | API / Contract Test  | 构造标注员兼裁定者、重复标注员两种请求，检查成功提示与 `422`          | 自动化通过：TaskServiceTest（警告与重复标注员拒绝） |
+| AC-07 | API / Contract Test  | 提交含两份文书的任务，检查两份文书阶段状态及失败回滚                   | 自动化部分通过：TaskServiceTest 多文书/独立阶段；数据库事务回滚待集成 |
+| AC-08 | API / Contract Test  | 提交越界、零长度、反向范围的裁判理由，检查 `422` 且无任务             | 自动化通过：TaskServiceTest |
+| AC-09 | 组件 / 人工可访问性  | 在向导中逐步跳过必填项、模拟提交中与失败，检查错误关联与输入保留       | 页面自动化通过：TaskCreationView.spec（5 条）；人工键盘/可访问性验收未执行 |
+| AC-10 | API / Contract Test  | 匿名与管理员调用创建相关接口；检查 `401`/`403` 与最小字段返回          | 自动化部分通过（服务/控制器）：TaskServiceTest、DocumentServiceTest、UserQueryServiceTest；安全过滤集成待验证 |
 
 ## 验收记录
 
-- 仓库门禁（计划 `mvn test`、`pnpm test`、`pnpm build`）：未执行；尚无实现。
+- 仓库门禁（2026-12-31）：后端 `mvn test` 80 tests，0 failures，0 errors（含既有 37 条 + 新增 43 条 004 用例；本机以 IntelliJ JBR 21 + Maven 3.9.11 运行，项目仍按 release 17 编译）；前端 `vitest run` 11 test files / 46 tests 全部通过，`vue-tsc --noEmit` 与 `vite build` 通过。本轮受运行沙箱限制未直接运行 `pnpm test`/`pnpm build` 包装脚本，而是运行等价命令。
 - 人工验收：未执行。
-- 已知限制：文件提取格式支持范围、文书全文大小上限与向导输入保留方式需在契约/实现中明确；案例信息、批量上传与 AI 提取不属于本批。
+- 已知限制：尚未连接 MySQL 验证 Flyway `V4` 与数据库级回滚；AC-04 的“成员在我的任务中可见”依赖 005；A 的模板仍按单文书交互，多文书 UI 未实现；C 模块中 `GET /users/assignable`、用户查询与指南 mark-used 的最小实现待 C/A 评审；上传原文件不保存；PDF 扫描件/OCR、案例信息、批量上传与 AI 提取不属于本批。

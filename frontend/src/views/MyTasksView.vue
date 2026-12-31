@@ -2,28 +2,59 @@
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import PageState from '@/components/PageState.vue'
-import { workspaceMock, type MyTask } from '@/mocks/workspace'
+import { listMyTasks } from '@/api/tasks'
+import type { MyTaskItem } from '@/api/tasks'
+import { useSessionStore } from '@/stores/session'
 
-const tasks = ref<MyTask[]>([])
+const PAGE_SIZE = 5
+const session = useSessionStore()
+
+const tasks = ref<MyTaskItem[]>([])
 const state = ref<'loading' | 'ready' | 'error'>('loading')
 const errorMessage = ref('')
 const keyword = ref('')
-
-const filteredTasks = computed(() => {
-  const query = keyword.value.trim().toLowerCase()
-  if (!query) return tasks.value
-  return tasks.value.filter((task) => task.name.toLowerCase().includes(query))
-})
+const page = ref(1)
+const total = ref(0)
+const pageCount = computed(() => Math.max(1, Math.ceil(total.value / PAGE_SIZE)))
+let loadSequence = 0
 
 async function loadTasks() {
+  const sequence = ++loadSequence
   state.value = 'loading'
   try {
-    tasks.value = await workspaceMock.listMyTasks()
+    const result = await listMyTasks(session.accessToken, {
+      q: keyword.value.trim() || undefined,
+      page: page.value,
+      pageSize: PAGE_SIZE,
+    })
+    if (sequence !== loadSequence) return
+    tasks.value = result.items
+    total.value = result.total
     state.value = 'ready'
   } catch (error) {
+    if (sequence !== loadSequence) return
     errorMessage.value = error instanceof Error ? error.message : '无法加载任务，请稍后重试'
     state.value = 'error'
   }
+}
+
+function applyFilter() {
+  page.value = 1
+  void loadTasks()
+}
+
+function clearFilter() {
+  keyword.value = ''
+  applyFilter()
+}
+
+function goToPage(next: number) {
+  page.value = Math.min(Math.max(next, 1), pageCount.value)
+  void loadTasks()
+}
+
+function formatDateTime(value: string): string {
+  return value.replace('T', ' ').slice(0, 16)
 }
 
 onMounted(loadTasks)
@@ -43,9 +74,16 @@ onMounted(loadTasks)
     <div class="stage-toolbar">
       <label class="stage-filter" for="my-tasks-search">
         <span>任务名称</span>
-        <input id="my-tasks-search" v-model="keyword" type="search" placeholder="输入关键词筛选任务" autocomplete="off" />
+        <input
+          id="my-tasks-search"
+          v-model="keyword"
+          type="search"
+          placeholder="输入关键词筛选任务"
+          autocomplete="off"
+          @input="applyFilter"
+        />
       </label>
-      <p class="stage-count" role="status">共 {{ filteredTasks.length }} 项任务</p>
+      <p class="stage-count" role="status">共 {{ total }} 项任务</p>
     </div>
 
     <PageState v-if="state === 'loading'" kind="loading" title="正在加载我的任务…" />
@@ -57,27 +95,28 @@ onMounted(loadTasks)
       @retry="loadTasks"
     />
     <PageState
-      v-else-if="!tasks.length"
+      v-else-if="total === 0 && !keyword.trim()"
       kind="empty"
       title="暂时没有参与的任务"
       description="创建任务后，你会在“我的任务”中看到自己的角色与待办入口。"
     />
     <PageState
-      v-else-if="!filteredTasks.length"
+      v-else-if="!tasks.length"
       kind="empty"
       title="没有匹配的任务"
       description="换一个任务名称关键词试试。"
     >
-      <button type="button" class="stage-button is-quiet" @click="keyword = ''">清空筛选</button>
+      <button type="button" class="stage-button is-quiet" @click="clearFilter">清空筛选</button>
     </PageState>
 
-    <ul v-else class="task-list">
-      <li v-for="task in filteredTasks" :key="task.id">
+    <template v-else>
+      <ul class="task-list">
+      <li v-for="task in tasks" :key="task.id">
         <article class="task-card">
           <div class="task-card-head">
             <div>
               <h2>{{ task.name }}</h2>
-              <p class="task-card-subline">创建者：{{ task.creator }} · 最近更新 {{ task.updatedAt }}</p>
+              <p class="task-card-subline">创建者：{{ task.creator }} · 最近更新 {{ formatDateTime(task.updatedAt) }}</p>
             </div>
             <span class="stage-badge" :class="task.status === 'completed' ? 'is-success' : 'is-progress'">
               {{ task.status === 'completed' ? '已完成' : '进行中' }}
@@ -109,7 +148,7 @@ onMounted(loadTasks)
               class="stage-button"
               :class="[action.enabled ? 'is-primary' : 'is-secondary', { 'is-soft-disabled': !action.enabled }]"
               :disabled="!action.enabled"
-              :title="action.enabled ? action.label : action.reason"
+              :title="action.enabled ? action.label : (action.reason ?? undefined)"
               :data-action="action.key"
             >
               {{ action.label }}
@@ -122,6 +161,29 @@ onMounted(loadTasks)
           </ul>
         </article>
       </li>
-    </ul>
+      </ul>
+
+      <div class="stage-pagination" aria-label="我的任务分页">
+        <p>第 {{ page }} / {{ pageCount }} 页</p>
+        <div>
+          <button
+            type="button"
+            class="stage-button is-secondary"
+            :disabled="page <= 1"
+            @click="goToPage(page - 1)"
+          >
+            上一页
+          </button>
+          <button
+            type="button"
+            class="stage-button is-secondary"
+            :disabled="page >= pageCount"
+            @click="goToPage(page + 1)"
+          >
+            下一页
+          </button>
+        </div>
+      </div>
+    </template>
   </section>
 </template>

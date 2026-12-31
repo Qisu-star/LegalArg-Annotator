@@ -1,17 +1,72 @@
 import { flushPromises, mount, RouterLinkStub, type VueWrapper } from '@vue/test-utils'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { listGuides } from '@/api/guides'
+import { createTask, extractReasoning, importDocument } from '@/api/tasks'
+import { listAssignableUsers } from '@/api/users'
+import { SAMPLE_DOCUMENT } from '@/mocks/workspace'
 import TaskCreationView from './TaskCreationView.vue'
-import { resetWorkspaceMock, workspaceMock } from '@/mocks/workspace'
+import type { GuideSummary } from '@/api/guides'
+import type { AssignableUser } from '@/api/users'
+
+vi.mock('@/api/guides', () => ({ listGuides: vi.fn() }))
+vi.mock('@/api/users', () => ({ listAssignableUsers: vi.fn() }))
+vi.mock('@/api/tasks', () => ({
+  extractReasoning: vi.fn(),
+  importDocument: vi.fn(),
+  createTask: vi.fn(),
+}))
+
+const mockListGuides = vi.mocked(listGuides)
+const mockListAssignableUsers = vi.mocked(listAssignableUsers)
+const mockExtractReasoning = vi.mocked(extractReasoning)
+const mockImportDocument = vi.mocked(importDocument)
+const mockCreateTask = vi.mocked(createTask)
+
+const guide: GuideSummary = {
+  id: 'GUIDE0000000000000000000101',
+  name: '法律论证结构标注指南',
+  version: 'v1.2',
+  used: true,
+  createdBy: '平台管理员',
+  createdAt: '2026-12-20 10:00',
+  summary: '标注口径总则：要素、关系与论证结构的基本约定。',
+}
+
+const candidates: AssignableUser[] = [
+  { id: 'USER00000000000000000000001', username: 'user01', displayName: '陈一鸣', expertEligible: false },
+  { id: 'USER00000000000000000000002', username: 'teacher01', displayName: '周予安', expertEligible: false },
+  { id: 'USER00000000000000000000003', username: 'student01', displayName: '苏明', expertEligible: false },
+  { id: 'USER00000000000000000000004', username: 'expert01', displayName: '顾言', expertEligible: true },
+  { id: 'USER00000000000000000000005', username: 'teacher02', displayName: '沈嘉', expertEligible: true },
+]
+
+function extractionFor(text: string) {
+  const start = text.indexOf('本院认为') + '本院认为'.length
+  const end = text.indexOf('判决如下')
+  return { start, end, text: text.slice(start, end).trim(), warnings: [] }
+}
 
 let wrapper: VueWrapper | null = null
 
 beforeEach(() => {
-  resetWorkspaceMock()
+  setActivePinia(createPinia())
+  mockListGuides.mockResolvedValue([guide])
+  mockListAssignableUsers.mockResolvedValue(candidates)
+  mockExtractReasoning.mockImplementation(async (fullText: string) => extractionFor(fullText))
+  mockCreateTask.mockResolvedValue({
+    id: 'TASK000000000000000000000001',
+    name: '违约金调减争议标注',
+    status: 'in_progress',
+    documents: [{ id: 'DOC0000000000000000000000001', name: '示例文书', stage: 'cutting', stageStatus: 'annotating' }],
+    warnings: [],
+  })
 })
 
 afterEach(() => {
   wrapper?.unmount()
   wrapper = null
+  vi.clearAllMocks()
 })
 
 async function mountView() {
@@ -25,7 +80,17 @@ async function clickNext(view: VueWrapper) {
   await flushPromises()
 }
 
-describe('TaskCreationView（Spec 004 UI 模板）', () => {
+async function goToConfirmStep(view: VueWrapper, taskName = '违约金调减争议标注') {
+  await view.get('[data-testid="task-name"]').setValue(taskName)
+  await clickNext(view)
+  await view.findAll('button').find((button) => button.text().includes('填入示例文书'))!.trigger('click')
+  await clickNext(view)
+  await view.get('[data-testid="extract-reasoning"]').trigger('click')
+  await flushPromises()
+  await clickNext(view)
+}
+
+describe('TaskCreationView（Spec 004 页面接线）', () => {
   it('未填写任务名称时停留在当前步骤并显示关联错误', async () => {
     const w = await mountView()
 
@@ -38,30 +103,13 @@ describe('TaskCreationView（Spec 004 UI 模板）', () => {
 
   it('完成五步向导：提取裁判理由、分配人员并创建任务', async () => {
     const w = await mountView()
-    const candidates = await workspaceMock.listAssignableUsers()
+    await goToConfirmStep(w)
 
-    await w.get('[data-testid="task-name"]').setValue('违约金调减争议标注')
-    await clickNext(w)
-    expect(w.get('.wizard-steps li.is-active').text()).toContain('导入文书')
-
-    await w.findAll('button').find((button) => button.text().includes('填入示例文书'))!.trigger('click')
-    await clickNext(w)
-    expect(w.get('.wizard-steps li.is-active').text()).toContain('提取裁判理由')
-
-    await w.get('[data-testid="extract-reasoning"]').trigger('click')
-    await flushPromises()
-    expect((w.get('[data-testid="reasoning-text"]').element as HTMLTextAreaElement).value).toContain('当事人一方不履行合同义务')
-    await clickNext(w)
     expect(w.get('.wizard-steps li.is-active').text()).toContain('分配人员')
-
-    const annotatorA = candidates.find((candidate) => candidate.username === 'user01')!
-    const annotatorB = candidates.find((candidate) => candidate.username === 'teacher01')!
-    const adjudicator = candidates.find((candidate) => candidate.username === 'expert01')!
-    const expert = candidates.find((candidate) => candidate.username === 'teacher02')!
-    await w.get(`[data-annotator="${annotatorA.username}"]`).setValue(true)
-    await w.get(`[data-annotator="${annotatorB.username}"]`).setValue(true)
-    await w.get('[data-testid="adjudicator-select"]').setValue(adjudicator.id)
-    await w.get('[data-testid="expert-select"]').setValue(expert.id)
+    await w.get('[data-annotator="user01"]').setValue(true)
+    await w.get('[data-annotator="teacher01"]').setValue(true)
+    await w.get('[data-testid="adjudicator-select"]').setValue('USER00000000000000000000004')
+    await w.get('[data-testid="expert-select"]').setValue('USER00000000000000000000005')
     await clickNext(w)
     expect(w.get('.wizard-steps li.is-active').text()).toContain('确认创建')
 
@@ -73,30 +121,75 @@ describe('TaskCreationView（Spec 004 UI 模板）', () => {
 
     await w.get('[data-testid="create-task"]').trigger('click')
     await flushPromises()
+    expect(mockCreateTask).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: '违约金调减争议标注',
+        guideId: guide.id,
+        annotatorIds: ['USER00000000000000000000001', 'USER00000000000000000000002'],
+        adjudicatorId: 'USER00000000000000000000004',
+        expertId: 'USER00000000000000000000005',
+        documents: [
+          expect.objectContaining({
+            name: SAMPLE_DOCUMENT.name,
+            fullText: SAMPLE_DOCUMENT.fullText,
+            reasoningStart: expect.any(Number),
+            reasoningEnd: expect.any(Number),
+          }),
+        ],
+      }),
+      null,
+    )
     expect(w.get('.creation-success').text()).toContain('任务已创建')
-    expect(w.get('.creation-success').text()).toContain('违约金调减争议标注')
     expect(w.get('.creation-success').text()).toContain('切割标注')
   })
 
   it('标注员不足两人时不能进入确认步骤', async () => {
     const w = await mountView()
-    const candidates = await workspaceMock.listAssignableUsers()
+    await goToConfirmStep(w, '人数校验任务')
 
-    await w.get('[data-testid="task-name"]').setValue('人数校验任务')
-    await clickNext(w)
-    await w.findAll('button').find((button) => button.text().includes('填入示例文书'))!.trigger('click')
-    await clickNext(w)
-    await w.get('[data-testid="extract-reasoning"]').trigger('click')
-    await flushPromises()
-    await clickNext(w)
-
-    const onlyAnnotator = candidates.find((candidate) => candidate.username === 'user01')!
-    const adjudicator = candidates.find((candidate) => candidate.username === 'expert01')!
-    await w.get(`[data-annotator="${onlyAnnotator.username}"]`).setValue(true)
-    await w.get('[data-testid="adjudicator-select"]').setValue(adjudicator.id)
+    await w.get('[data-annotator="user01"]').setValue(true)
+    await w.get('[data-testid="adjudicator-select"]').setValue('USER00000000000000000000004')
     await clickNext(w)
 
     expect(w.get('.wizard-steps li.is-active').text()).toContain('分配人员')
     expect(w.get('[role="alert"]').text()).toContain('至少选择 2 名不同的标注员')
+  })
+
+  it('上传文书后通过接口导入全文', async () => {
+    const w = await mountView()
+    await w.get('[data-testid="task-name"]').setValue('导入文书任务')
+    await clickNext(w)
+
+    mockImportDocument.mockResolvedValue({
+      fileName: '案例.txt',
+      fileType: 'txt',
+      fullText: '本院认为，被告违约。\n\n判决如下：支付。',
+      charCount: 20,
+    })
+    const file = new File(['本院认为，被告违约。'], '案例.txt', { type: 'text/plain' })
+    const input = w.get('input[type="file"]')
+    Object.defineProperty(input.element, 'files', { value: [file], configurable: true })
+    await input.trigger('change')
+    await flushPromises()
+
+    expect(mockImportDocument).toHaveBeenCalledWith(file, null)
+    expect((w.get('[data-testid="document-text"]').element as HTMLTextAreaElement).value).toContain('被告违约')
+  })
+
+  it('文书导入失败时显示错误并保留已有全文', async () => {
+    const w = await mountView()
+    await w.get('[data-testid="task-name"]').setValue('导入失败任务')
+    await clickNext(w)
+    await w.get('[data-testid="document-text"]').setValue('已有全文')
+    mockImportDocument.mockRejectedValue(new Error('仅支持 .txt、.docx、.pdf 文件'))
+
+    const file = new File(['x'], '案例.md', { type: 'text/markdown' })
+    const input = w.get('input[type="file"]')
+    Object.defineProperty(input.element, 'files', { value: [file], configurable: true })
+    await input.trigger('change')
+    await flushPromises()
+
+    expect(w.get('[role="alert"]').text()).toContain('仅支持 .txt、.docx、.pdf 文件')
+    expect((w.get('[data-testid="document-text"]').element as HTMLTextAreaElement).value).toBe('已有全文')
   })
 })
