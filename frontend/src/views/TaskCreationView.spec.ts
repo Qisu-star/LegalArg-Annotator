@@ -192,4 +192,28 @@ describe('TaskCreationView（Spec 004 页面接线）', () => {
     expect(w.get('[role="alert"]').text()).toContain('仅支持 .txt、.docx、.pdf 文件')
     expect((w.get('[data-testid="document-text"]').element as HTMLTextAreaElement).value).toBe('已有全文')
   })
+
+  it('确认页对无显示名的人员展示用户名，裁定者与专家不回退为占位符', async () => {
+    mockListAssignableUsers.mockResolvedValue([
+      { id: 'U1', username: 'raw_ann1', displayName: null, expertEligible: false },
+      { id: 'U2', username: 'raw_ann2', displayName: null, expertEligible: false },
+      { id: 'U3', username: 'raw_adj', displayName: null, expertEligible: false },
+      { id: 'U4', username: 'raw_expert', displayName: null, expertEligible: true },
+    ])
+    const w = await mountView()
+    await goToConfirmStep(w, '无显示名人员任务')
+
+    await w.get('[data-annotator="raw_ann1"]').setValue(true)
+    await w.get('[data-annotator="raw_ann2"]').setValue(true)
+    await w.get('[data-testid="adjudicator-select"]').setValue('U3')
+    await w.get('[data-testid="expert-select"]').setValue('U4')
+    await clickNext(w)
+
+    const rows = w.findAll('.summary-list > div')
+    const valueFor = (label: string) =>
+      rows.find((row) => row.find('dt').text() === label)?.find('dd').text()
+    expect(valueFor('标注员')).toBe('raw_ann1、raw_ann2')
+    expect(valueFor('裁定者')).toBe('raw_adj')
+    expect(valueFor('专家')).toBe('raw_expert')
+  })
 })
