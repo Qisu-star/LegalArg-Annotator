@@ -61,17 +61,18 @@
 
 | AC    | 验证方式             | 命令或可复现步骤                                                   | 结果 / 证据      |
 | ----- | -------------------- | ------------------------------------------------------------------ | ---------------- |
-| AC-01 | API / Contract Test  | 以管理员上传指南夹具请求提取，检查候选标签体系；以普通用户复查不可见 | 未执行；待实现   |
-| AC-02 | API / Contract Test  | 修改候选标签后发布，再读列表与详情，比较最终标签与全文             | 未执行；待实现   |
-| AC-03 | API / Contract Test  | 普通用户/教师/学生/专家/匿名分别调用导入操作，检查 `403`/`401`     | 未执行；待实现   |
-| AC-04 | API / Contract Test  | 登录用户读取列表与详情，断言字段及无下载地址                       | 未执行；待实现   |
-| AC-05 | API + E2E            | 创建引用该指南的任务，检查已使用标记及无修改/删除入口              | 未执行；待实现   |
-| AC-06 | API / Contract Test  | 提交空名称、空版本、空标签体系、损坏文件，断言 `422` 且未发布       | 未执行；待实现   |
-| AC-07 | API / Contract Test  | 请求不存在 ID、清空指南数据后请求列表                              | 未执行；待实现   |
-| AC-08 | 组件 / 人工可访问性  | 模拟四态；仅用键盘操作导入表单与详情，检查焦点和错误提示            | 未执行；待实现   |
+| AC-01 | API / Contract Test  | 以管理员上传指南夹具请求提取，检查候选标签体系；以普通用户复查不可见 | 自动化通过：GuideTagExtractorTest/GuideServiceTest/GuideControllerTest；真实 HTTP 管理员提取返回 tags、普通用户提取 403 |
+| AC-02 | API / Contract Test  | 修改候选标签后发布，再读列表与详情，比较最终标签与全文             | 自动化通过：GuideServiceTest/GuideControllerTest；真实 HTTP 发布后列表与详情返回一致 |
+| AC-03 | API / Contract Test  | 普通用户/教师/学生/专家/匿名分别调用导入操作，检查 `403`/`401`     | 自动化通过：GuideServiceTest/GuideControllerTest；真实 HTTP 普通用户提取 403；匿名由安全链测试覆盖 |
+| AC-04 | API / Contract Test  | 登录用户读取列表与详情，断言字段及无下载地址                       | 自动化通过：GuideServiceTest/GuideControllerTest；真实 HTTP 列表/详情无文件地址或二进制 |
+| AC-05 | API + E2E            | 创建引用该指南的任务，检查已使用标记及无修改/删除入口              | 自动化通过：GuideServiceUsageTest；真实 HTTP 创建任务后 `used=true`，无更新/删除操作；真实浏览器详情显示只读 |
+| AC-06 | API / Contract Test  | 提交空名称、空版本、空标签体系、损坏文件，断言 `422` 且未发布       | 自动化通过：GuideServiceTest/GuideControllerTest |
+| AC-07 | API / Contract Test  | 请求不存在 ID、清空指南数据后请求列表                              | 自动化通过：GuideServiceTest/GuideControllerTest |
+| AC-08 | 组件 / 人工可访问性  | 模拟四态；仅用键盘操作导入表单与详情，检查焦点和错误提示            | 组件通过：GuideManagementView.spec；真实浏览器指南列表/详情加载；完整键盘走查未执行 |
 
 ## 验收记录
 
-- 仓库门禁（计划 `mvn test`、`pnpm test`、`pnpm build`）：未执行；尚无实现。
-- 人工验收：未执行。
-- 已知限制：指南发版/版本号格式（P1）、指南搜索/下载（P2）未纳入；提取算法对具体文件格式的支持范围在实现契约中明确。
+- 仓库门禁（2026-12-31）：后端 `mvn test` 125 tests 通过（含指南领域/服务/控制器/使用标记测试）；前端 `GuideManagementView.spec` 2 条通过；完整前端门禁见 `specs/README.md` 当前验收记录。
+- 真实联调：临时 MySQL 上 Flyway V1–V5 成功；真实 HTTP 管理员提取/发布、普通用户列表/详情、普通用户越权 403、任务引用后 used=true 通过；真实浏览器管理员查看指南列表/只读详情。
+- 人工验收：未执行完整键盘/读屏走查。
+- 已知限制：指南发版/版本号格式（P1）、指南搜索/下载（P2）未纳入；提取算法为规则式词表匹配，文件格式支持范围以契约为准。

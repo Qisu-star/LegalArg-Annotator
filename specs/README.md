@@ -31,9 +31,9 @@
 | 002 | [用户与权限位管理](./platform/002-user-permission-management.md) | platform | 已确认（2026-12-26） |
 | 003 | [指南管理与查看](./platform/003-guide-management.md) | platform | 已确认（2026-12-26） |
 | 004 | [创建标注任务](./tasks/004-task-creation.md) | tasks | 已确认（2026-12-26） |
-| 005 | [我的任务与管理员任务管理](./tasks/005-my-tasks-and-task-management.md) | tasks | 草案 |
-| 006 | [标注草稿、提交与重复提交（三阶段通用）](./annotation/006-annotation-draft-and-submission.md) | annotation | 草案 |
-| 007 | [切割工作台](./annotation/007-cutting-workbench.md) | annotation | 草案 |
+| 005 | [我的任务与管理员任务管理](./tasks/005-my-tasks-and-task-management.md) | tasks | 已确认（2026-12-31） |
+| 006 | [标注草稿、提交与重复提交（三阶段通用）](./annotation/006-annotation-draft-and-submission.md) | annotation | 已确认（2026-12-31） |
+| 007 | [切割工作台](./annotation/007-cutting-workbench.md) | annotation | 已确认（2026-12-31） |
 | 008 | [要素（命题）标注工作台](./annotation/008-element-workbench.md) | annotation | 草案 |
 | 009 | [关系标注工作台](./annotation/009-relation-workbench.md) | annotation | 草案 |
 | 010 | [拼装裁定与确认采纳](./adjudication/010-adjudication-assembly-and-confirm.md) | adjudication | 草案 |
@@ -99,13 +99,13 @@
 
 ## 验收命令约定
 
-仓库尚未初始化；实现阶段计划以以下命令作为验证基线，初始化后如增加统一根门禁脚本，以其为准并更新各 Spec 的验收记录：
+仓库已初始化并进入阶段 1 实现；以以下命令作为验证基线，如后续增加统一根门禁脚本，以其为准并更新各 Spec 的验收记录：
 
 - 后端：`mvn test`（以及按需 `mvn verify` / `mvn -Dtest=... test`）；
 - 前端：`pnpm test`、`pnpm build`（以及类型检查 / lint 脚本）；
 - 人工验收：按各 Spec 的可复现步骤记录环境与结果。
 
-本批 Spec 的“验证映射”和“验收记录”均为计划/待执行状态，尚未有实现或测试结果。
+当前状态（2026-12-31）：Spec 001–007 已由用户确认（001–004 于 2026-12-26，005–007 于 2026-12-31）；A/B/C 阶段 1 代码已合并到 `main`。后端 `mvn test` 125 tests 通过（当前 JDK 25 需附加 `-Djdk.attach.allowAttachSelf=true -Dnet.bytebuddy.experimental=true`；项目 release 17）；前端 `pnpm test` 48 条通过、`pnpm build` 通过。已在 `.spike` 的独立临时 MySQL 8.0.46 上验证 Flyway V1–V5、真实 HTTP 注册/登录/权限/指南/任务/切割提交与 requestId 重放，以及真实 API 模式浏览器登录与页面数据加载。完整键盘/读屏人工走查、真实浏览器退出菜单/刷新重登、008/009 的 element/relation 阶段及 012 导出等仍属后续范围；各 Spec 验证映射以具体“自动化/真实联调/未执行”标注为准。
 
 ## 变更管理
 
