@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 import PageState from '@/components/PageState.vue'
 import { listMyTasks } from '@/api/tasks'
 import type { MyTaskItem } from '@/api/tasks'
+import type { components } from '@/api/schema'
 import { useSessionStore } from '@/stores/session'
 
 const PAGE_SIZE = 5
+const router = useRouter()
 const session = useSessionStore()
 
 const tasks = ref<MyTaskItem[]>([])
@@ -55,6 +57,15 @@ function goToPage(next: number) {
 
 function formatDateTime(value: string): string {
   return value.replace('T', ' ').slice(0, 16)
+}
+
+type MyTaskAction = components['schemas']['MyTaskAction']
+
+function handleAction(task: MyTaskItem, action: MyTaskAction) {
+  if (!action.enabled) return
+  if (action.key === 'annotate' && action.stage === 'cutting' && action.docId) {
+    void router.push({ name: 'cutting-workbench', params: { taskId: task.id, docId: action.docId } })
+  }
 }
 
 onMounted(loadTasks)
@@ -150,6 +161,7 @@ onMounted(loadTasks)
               :disabled="!action.enabled"
               :title="action.enabled ? action.label : (action.reason ?? undefined)"
               :data-action="action.key"
+              @click="handleAction(task, action)"
             >
               {{ action.label }}
             </button>
