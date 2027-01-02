@@ -148,6 +148,7 @@
   - 并发真实链路：26 项断言通过（并发 start/confirm 不同 requestId 为 200+409、同 requestId 两次 200；reject/confirm、cancel/confirm、transfer/confirm 均恰好一个成功；DB 抽查每阶段仅 1 条裁定记录）；缓存修复后复跑核心 59、边界 35、两文书 30 项全部通过。
   - 校验/负向真实链路：33 项断言通过（显式基底替代默认基、008/009 非法提交均 422 且阶段不推进、012 上传权限/格式/文件/复用/未完成任务的异常与 201/202 正常路径）。
   - 格式/清理真实链路：26 项断言通过（匿名 401、JPG/SVG 导出成功、多图 ZIP 含 2 条目、过期上传 422 后清理且无导出记录）。
+  - 跨任务/失败恢复真实链路：15 项断言通过（跨任务上传 422 且不消费原任务上传；删除暂存文件后导出 failed 且不泄漏路径、下载 409；重新上传重试成功）。
   - 真实数据库抽查：task1 relation 阶段两名标注员当前版本分别为 rejected/adopted；确认后的裁定记录重复确认返回 `ALREADY_CONFIRMED` 并带 `adjudicationId`/`adjudicationVersionId`。
 - 未完成 / 待联调：
   - A 的 008–011 工作台、013 图示渲染 UI 尚未在 main；相应页面验收、MyTasks 的 adjudicate/comments 路由接线、结果页图示渲染仍未完成。
