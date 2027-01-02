@@ -89,6 +89,6 @@
 
 ## 验收记录
 
-- 仓库门禁（阶段 3 B）：`mvn test` 200 tests 通过；`pnpm test` 23 files / 115 tests 通过；`pnpm typecheck`、`pnpm build` 通过。真实 MySQL 8 + Flyway V1–V9 与 HTTP 核心流程（59 项断言）通过；证据见 2027-01-02 的 B 阶段 3 日志。
+- 仓库门禁（阶段 3 B）：`mvn test` 204 tests 通过；`pnpm test` 24 files / 117 tests 通过；`pnpm typecheck`、`pnpm build` 通过。真实 MySQL 8 + Flyway V1–V9 与 HTTP 核心流程（59 项断言）通过；证据见 2027-01-02 的 B 阶段 3 日志。
 - 人工验收：未完成；A 的 013 图示渲染与结果/导出 UI 模板尚未合入。B 已实现 `TaskResultView` 并按现有共享页面语言接入 result/export 入口；实现补充了参与者导出记录列表 operation `GET /tasks/{taskId}/exports`（不在 Spec 012 原 operation 列表），需团队评审。
 - 已知限制：图片导出页面目前通过上传 013 渲染产物桥接，未在服务端重绘；真实失败导出/重试、多文件 ZIP、跨任务与过期上传、未完成任务上传及匿名拒绝未单独在真实 HTTP 复测；A 的 013 自动渲染和最终页面验收仍未完成。

@@ -78,6 +78,6 @@
 
 ## 验收记录
 
-- 仓库门禁（阶段 3 B）：`mvn test` 200 tests 通过；`pnpm test` 23 files / 115 tests 通过；`pnpm typecheck`、`pnpm build` 通过。真实 MySQL 8 + Flyway V1–V9 与 HTTP 核心/边界流程通过；证据见 2027-01-02 的 B 阶段 3 日志。
+- 仓库门禁（阶段 3 B）：`mvn test` 204 tests 通过；`pnpm test` 24 files / 117 tests 通过；`pnpm typecheck`、`pnpm build` 通过。真实 MySQL 8 + Flyway V1–V9 与 HTTP 核心/边界流程通过；证据见 2027-01-02 的 B 阶段 3 日志。
 - 人工验收：未完成；A 的 008–011 工作台 UI 与 013 图示 UI 尚未合入 `main`。
 - 已知限制：ANN-29/30（P1）未纳入；图示的规范绘制与布局细节见 013；B 未修改 C 的共享规则，嵌套/级联删除的最终交互验收依赖 A 的工作台。

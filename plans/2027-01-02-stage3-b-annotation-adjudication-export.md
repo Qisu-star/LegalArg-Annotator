@@ -17,7 +17,7 @@
   - `AnnotationTagCatalog` 的 10 个一级标签、GM/SM 子类型与指南声明范围裁剪口径符合 008/009；008/009 直接复用，不再写第二套。
   - `AnnotationRelationRules` 的 S/A/M 元数、J/I 多元、方向保留、操作数去重、仅引用先前关系、原序/规范化表达式分离符合 009 BR-02–BR-04；直接复用并在 009 API/裁定中使用。
   - `PrecutBoundaryDeriver` 与 007 前端预切口径一致；B 后端暂不新增使用点，保留供后续 013/012 使用。
-  - 暂不改规则实现与归属；后续 B 补 `testdata/` 共享向量并请 C 对齐。如发现 008/009 验收需要补充，先更新计划并在 PR 中说明。
+  - 规则实现与归属不变；已补 `testdata/annotation/shared-rules.json` 共享向量（后端 4 项、前端 2 项测试消费），C 的 014/015 测试待接入同一向量。如发现 008/009 验收需要补充，先更新计划并在 PR 中说明。
 - 与 A/C 的接口依赖：
   - A 尚未提交 008–011 工作台 UI；本分支先按 Spec 定义并实现接口，供 A 后续接入；不建议 A 在契约合并前冻结 UI。
   - 012 页面接线需要 A 的结果/导出 UI 模板；后端可先完成接口和导出产物，页面接线在 A 模板可用后补齐，当前记为待联调而不是跳过验收项。
@@ -105,7 +105,7 @@
   - `ExportSummaryQuery`：005 管理员摘要查询（export 适配器实现）；
   - 注意适配器只依赖仓储/序列化，不依赖对方应用服务，避免 Spring Bean 循环。
 - `TaskStageGateway` 需扩展：裁定权/专家角色校验、阶段行锁与阶段状态推进、创建下一阶段行、关系确认后的任务完成、读取成员/阶段信息。所有阶段状态写操作仍由 task 模块负责。
-- 复用 C 的 `AnnotationTagCatalog`/`AnnotationRelationRules`；新增 B 的 `CuttingConsistency`、`ElementConsistency`、`AnnotationDiffAligner`、`SourceMappingResolver` 等纯领域规则；补 `testdata/` 共享向量或先建立 JUnit 向量并在后续与 C 对齐。
+- 复用 C 的 `AnnotationTagCatalog`/`AnnotationRelationRules`；新增 B 的 `CuttingConsistency`、`ElementConsistency`、`AnnotationDiffAligner`、`SourceMappingResolver` 等纯领域规则；通过 `testdata/annotation/shared-rules.json` 共享向量与 C 对齐。
 
 ## 5. TDD 与验收步骤
 
@@ -137,10 +137,10 @@
   - 客户端提交拼装后的 `result`，服务端校验并自动推导来源；`selections`/`edits` 作为恢复与审计信息原样保存，不作为服务端拼装输入。
   - 切割边界 F1 的边界集合包含裁判理由起止点；默认基底为平均 F1 最高（平局按提交时间取最近；DATETIME 同秒时以 ULID 版本标识确定最近），要素/关系默认最近提交。
   - 确认时当前阶段来源按基底/他版/裁定者编辑推导；前一阶段对象来源映射从上一 confirmed 版本复制，保留原始来源类型。
-- 共享规则复核：直接复用 C 的 `AnnotationTagCatalog`、`AnnotationRelationRules`（含嵌套表达式与规范化）；未修改共享规则，也未新增 `testdata/` 共享向量（后续可补 C 对齐样本）。
+- 共享规则复核与对齐：直接复用 C 的 `AnnotationTagCatalog`、`AnnotationRelationRules`（含嵌套表达式与规范化）；新增 `testdata/annotation/shared-rules.json` 跨语言向量，B 后端 `SharedAnnotationRuleVectorsTest` 4 项与前端 `sharedAnnotationRules.spec.ts` 2 项已消费；C 的 014/015 测试待接入，未修改共享规则实现。
 - 本地验证：
-  - 后端：`mvn test` → 200 tests，0 failures/errors（含 ElementValidator、AdjudicationRules、AdjudicationAssembler、ExportNaming、ExportContentBuilder 等新增测试；JBR 21 上按既有环境加 `-Djdk.attach.allowAttachSelf=true -Dnet.bytebuddy.experimental=true`）。
-  - 前端：`pnpm test` → 23 files / 115 tests 通过（`NODE_OPTIONS=--no-experimental-webstorage` 规避本机 Node 24 的 jsdom localStorage 冲突）；`pnpm typecheck`、`pnpm build` 通过。
+  - 后端：`mvn test` → 204 tests，0 failures/errors（含 ElementValidator、AdjudicationRules、AdjudicationAssembler、ExportNaming、ExportContentBuilder、SharedAnnotationRuleVectorsTest 等新增测试；JBR 21 上按既有环境加 `-Djdk.attach.allowAttachSelf=true -Dnet.bytebuddy.experimental=true`）。
+  - 前端：`pnpm test` → 24 files / 117 tests 通过（`NODE_OPTIONS=--no-experimental-webstorage` 规避本机 Node 24 的 jsdom localStorage 冲突）；`pnpm typecheck`、`pnpm build` 通过。
   - 真实 MySQL：MySQL 8.0 + Flyway 从空库应用 V1–V9 成功；真实 HTTP 核心流程 59 项断言通过（008→009→010 三阶段、来源映射、结果、JSON/XLSX/PNG 导出、幂等、权限、管理员摘要），边界流程 35 项断言通过（0.80 门槛 422、打回/批注/重提、取消、移交专家、原裁定者 403、专家确认、批注可见性回收、专家结束后原裁定者恢复）；另实测裁定中标注提交 409、非裁定者 pending 403、重复开始 409、`ALREADY_CONFIRMED` details、确认后保存/取消 409。
   - 真实数据库抽查：task1 relation 阶段两名标注员当前版本分别为 rejected/adopted；确认后的裁定记录重复确认返回 `ALREADY_CONFIRMED` 并带 `adjudicationId`/`adjudicationVersionId`。
 - 未完成 / 待联调：
