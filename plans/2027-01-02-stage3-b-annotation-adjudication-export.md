@@ -2,10 +2,10 @@
 
 - 日期：2027-01-02
 - 负责人 / Agent：B / DeepSeek Harness
-- 分支：`feat/stage3-b-annotation-adjudication-export`（基于最新 `main` `e777364`；PR #22：<https://github.com/Qisu-star/LegalArg-Annotator/pull/22>）
+- 分支：`feat/stage3-b-annotation-adjudication-export`（基于最新 `main` `e777364`；PR #22 已合并（merge commit `f824c56`），追加清理修复由 PR #23 跟踪：<https://github.com/Qisu-star/LegalArg-Annotator/pull/22>、<https://github.com/Qisu-star/LegalArg-Annotator/pull/23>）
 - 关联 Spec：008、009、010、011、012；配合 013 的布局/导出数据
 - 依据：Specs 006–012、阶段 0 模块设计、`plans/2026-12-31-b-008-012-prep.md`、C 的阶段 3 实现与共享规则、开发工作文档阶段 3
-- 状态：B 后端与 012 结果/导出页实现完成，本地验收通过；PR #22 已创建，待 A 的 008–011/013 UI 合入与团队确认（2027-01-02）
+- 状态：B 后端与 012 结果/导出页实现完成，本地验收通过；PR #22 已合并（`f824c56`），追加清理修复 PR #23 待评审；待 A 的 008–011/013 UI 合入与团队确认（2027-01-02）
 
 ## 1. 起点
 

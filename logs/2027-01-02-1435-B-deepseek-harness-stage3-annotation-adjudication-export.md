@@ -1,7 +1,7 @@
 # 2027-01-02 14:35 — [008–012] 阶段 3 B 标注、裁定、打回与导出实现
 
 - 填写人：B / DeepSeek Harness
-- 分支：`feat/stage3-b-annotation-adjudication-export`（基于 `main` `e777364`；已推送 `origin`，PR #22：<https://github.com/Qisu-star/LegalArg-Annotator/pull/22>）
+- 分支：`feat/stage3-b-annotation-adjudication-export`（基于 `main` `e777364`；PR #22 已合并（merge commit `f824c56`），合并后的清理修复由 PR #23 追加：<https://github.com/Qisu-star/LegalArg-Annotator/pull/22>、<https://github.com/Qisu-star/LegalArg-Annotator/pull/23>）
 - 关联 Spec：008（要素工作台）、009（关系工作台）、010（拼装裁定与确认）、011（打回、取消、专家移交）、012（结果与导出），并配合 005 的任务入口与 013 的布局数据。
 - 完成内容：
   - 后端新增 `adjudication`、`export` 模块与 V7–V9 迁移：008/009 要素/关系标注服务、统一裁定/草稿/确认、打回批注/取消/专家移交、结果、异步 JSON/XLSX/PNG/JPG/SVG 导出、图示上传与来源映射持久化；005 管理员任务列表接入导出摘要。
