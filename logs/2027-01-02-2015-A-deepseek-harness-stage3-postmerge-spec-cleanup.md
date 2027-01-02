@@ -1,7 +1,7 @@
 # 2027-01-02 20:15 — [阶段 3 合并后复核] 清理 012 Spec 冲突合并遗留与过时文档表述
 
 - 填写人：A / DeepSeek Harness
-- 分支 / 提交：`docs/stage3-post-merge-spec-cleanup`（基于 `main` `68d106b`）/ 本次提交（PR 待创建）
+- 分支 / 提交：`docs/stage3-post-merge-spec-cleanup`（基于 `main` `68d106b`）/ `4986218`；PR #25：<https://github.com/Qisu-star/LegalArg-Annotator/pull/25>
 - 关联 Spec / AC：012（结果查看与导出）、`specs/README.md`、根 `README.md`；复核 PR #23（B）与 PR #24（A）合并结果
 - 完成内容：
   - 复核合并结果：PR #24 已合并为 `68d106b`（冲突解决提交 `bff9ebc` 合并了 `main` `d69284a`，即 B 的 PR #23）。合并后的 `main` 上代码门禁全部通过：后端 `mvn test` **220 tests，0 failures，0 errors**；前端 `pnpm test` **33 files / 272 tests 通过**；`pnpm typecheck`、`pnpm build` 通过；无冲突标记残留；B 的 `ExportService` 独立事务清理修复仍在。
@@ -16,5 +16,5 @@
   - 合并后真实链路与五种导出格式下载复跑通过（见上）；临时 MySQL/后端/preview/Edge 已停止并清理数据目录与 profile；截图/日志保留在 ignored `.spike`。
   - 文档一致性检查：无重复 AC 行、无冲突标记、`specs/README.md`/`README.md`/012 无“待 A/尚未合入/仍为草案（除 017 与历史叙述）”等过时表述。
 - 遗留 / 下一步：
-  - 本分支仅文档清理；待团队评审/合并该小 PR（不改 `main` 直推）；此前 012 中记录的限制（CSV 未单独真 HTTP、A 未在真实浏览器复测失败/过期/跨任务上传、完整键盘/读屏人工走查等）仍然有效。
-  - B 的 PR #23 已合并且其导出清理/格式验证真实 HTTP 证据已并入 012 验收记录；无开放 PR 需要本分支处理。
+  - 本分支仅文档清理；PR #25 待团队评审/合并（不改 `main` 直推）；此前 012 中记录的限制（CSV 未单独真 HTTP、A 未在真实浏览器复测失败/过期/跨任务上传、完整键盘/读屏人工走查等）仍然有效。
+  - B 的 PR #23 已合并且其导出清理/格式验证真实 HTTP 证据已并入 012 验收记录；当前除本清理 PR #25 外无其他开放 PR。
