@@ -1,22 +1,23 @@
 # 2027-01-02 14:35 — [008–012] 阶段 3 B 标注、裁定、打回与导出实现
 
 - 填写人：B / DeepSeek Harness
-- 分支：`feat/stage3-b-annotation-adjudication-export`（基于 `main` `e777364`；PR #22 已合并（merge commit `f824c56`），合并后的清理修复由 PR #23 追加：<https://github.com/Qisu-star/LegalArg-Annotator/pull/22>、<https://github.com/Qisu-star/LegalArg-Annotator/pull/23>）
+- 分支：`feat/stage3-b-annotation-adjudication-export`（基于 `main` `e777364`；PR #22 已合并（`f824c56`），PR #23 已合并（`d69284a`））；合并后 B 追加证据分支 `feat/stage3-b-post-merge-evidence`（基于 `main` `68d106b`，PR 待评审：<https://github.com/Qisu-star/LegalArg-Annotator/pull/22>、<https://github.com/Qisu-star/LegalArg-Annotator/pull/23>）
 - 关联 Spec：008（要素工作台）、009（关系工作台）、010（拼装裁定与确认）、011（打回、取消、专家移交）、012（结果与导出），并配合 005 的任务入口与 013 的布局数据。
 - 完成内容：
   - 后端新增 `adjudication`、`export` 模块与 V7–V9 迁移：008/009 要素/关系标注服务、统一裁定/草稿/确认、打回批注/取消/专家移交、结果、异步 JSON/XLSX/PNG/JPG/SVG 导出、图示上传与来源映射持久化；005 管理员任务列表接入导出摘要。
   - 010/011 的入口数据补齐到 005：`comments`（仅确实存在被打回裁定）、专家移交后的 `adjudicate`、原裁定者移交后的置灰状态与“已打回（待重新标注）”阶段摘要；`MyTaskAction` 增加 `adjudicationId`。
-  - 契约升至 0.8.0：008/009 按 stage 的 oneOf、010/011/012 operation、`MyTaskAction.adjudicationId`、`ApiException.details`（`ALREADY_CONFIRMED` 带回原裁定版本标识）；重新生成 `frontend/src/api/schema.d.ts`，并为切割 API 包装做窄化以维持 A 的既有工作台兼容。
-  - 012 页面：在 A 的结果/导出 UI 模板尚未合入的情况下，使用现有共享页面语言新增 `TaskResultView`（加载/未完成/空/错误/成功四态、只读最终结果、来源映射与布局展示、异步进度轮询、下载、自定义文件名、图片上传桥接），并接通“我的任务”的 result/export 入口。图片自动渲染仍待 A 的 013 视图；当前页面接受 013 渲染产物作为上传输入。
+  - 契约 0.8.0（B 侧交付）：008/009 按 stage 的 oneOf、010/011/012 operation、`MyTaskAction.adjudicationId`、`ApiException.details`（`ALREADY_CONFIRMED` 带回原裁定版本标识）；重新生成 `frontend/src/api/schema.d.ts`，并为切割 API 包装做窄化以维持 A 的既有工作台兼容。A 最终验收补充裁定响应 `document`/`elements`/`experts` 字段并将契约升至 0.9.0，前端类型同步重新生成。
+  - 012 页面：B 初始使用现有共享页面语言新增 `TaskResultView`（加载/未完成/空/错误/成功四态、只读最终结果、来源映射与布局展示、异步进度轮询、下载、自定义文件名、图片上传桥接），并接通“我的任务”的 result/export 入口。A 最终验收随 PR #24 将 `ArgumentDiagram`（013）接入结果页，图片导出改为按当前最终裁定版本自动渲染 SVG/PNG/JPG 后上传并创建导出（替换手工上传桥接）；MyTasks 同时接通 element/relation/adjudicate/comments 入口。
   - 共享规则复核与对齐：复用 C 的 `AnnotationTagCatalog`、`AnnotationRelationRules`（含嵌套与规范化表达式）及 013 布局字段口径；新增跨语言共享向量 `testdata/annotation/shared-rules.json` 及消费测试（后端 `SharedAnnotationRuleVectorsTest` 4 项、前端 `sharedAnnotationRules.spec.ts` 2 项），B 的 008/009/010 与 C 的 014/015 共用同一组标签、关系、F1 与来源映射期望；C 的 014/015 现有测试尚未接入该文件，待 C 后续消费；未修改共享规则实现。
   - 关键实现口径：一次裁定一条 `adjudication_version` 记录（`adjudicationId` 与确认后的 `adjudicationVersionId` 相同）；客户端提交最终 `result`，服务端校验并推导来源映射，`selections`/`edits` 作为恢复与审计信息保存；切割边界 F1 含裁判理由起止点，默认基底按平均 F1 最高（平局按提交时间/版本标识取最近），确认门槛严格 `> 0.80`；下一阶段确认时复制前一 confirmed 版本的来源映射并保留原来源类型。
   - 并发一致性：真实 MySQL 行锁场景发现并修复 MyBatis 会话级本地缓存导致“等待行锁后仍读取旧裁定状态”的问题（`application.yml` 设置 `mybatis-plus.configuration.local-cache-scope: statement`）；并发确认失败方现在正确返回 `ALREADY_CONFIRMED`，同 requestId 并发重放返回同一裁定。
   - 过期上传清理：真实过期上传测试发现清理与失败的创建请求共用外层事务，422 校验失败会回滚过期批次删除；在 `ExportService` 中用 `REQUIRES_NEW` 独立事务提交清理（保留原构造器以兼容现有单测），复测过期上传返回 422 后 DB 批次与文件均被清理。
-  - 迁移迭代：V7/V8 在本地校验期间调整过跨模块外键口径（按计划不新增模块间物理外键），之后在空库重新执行 Flyway 确认 V1–V9 均通过；这些迁移尚未合入 main。
-  - 验收证据：Spec 008–012 的验证映射与验收记录已按实际执行情况回填（未执行的前端/并发项保留说明，不把 Spec 状态改为已验收）。
+  - 迁移迭代：V7/V8 在本地校验期间调整过跨模块外键口径（按计划不新增模块间物理外键），之后在空库重新执行 Flyway 确认 V1–V9 均通过；迁移已随 PR #22/#23 合入 main，A 终验仍为 V1–V9。
+  - 验收证据：Spec 008–012 的 B 侧验证映射与证据已按实际执行情况回填；A 最终验收（PR #24，merge commit `68d106b`）将 008–016 更新为已验收（2027-01-02），B 侧后端与 012 页面均被纳入验收。
+- A 终验集成：A 补齐 008–011 工作台、011 批注页、013 X6 图示、012 自动图示导出与 MyTasks 入口；A 在独立临时 MySQL + 后端 + API 模式前端 + 无头 Edge 上完成真实浏览器链路与文件下载校验，证据见 `logs/2027-01-02-1948-A-deepseek-harness-stage3-acceptance-workbenches-diagram.md`。B 复核合并后门禁：后端 220 tests、前端 33 files / 272 tests、`pnpm typecheck`、`pnpm build` 通过。
 - 验证：
   - 后端：`mvn test`（工作区 `.m2repo`，JBR 21，`-DargLine=-Djdk.attach.allowAttachSelf=true -Dnet.bytebuddy.experimental=true`）→ **220 tests, 0 failures, 0 errors**；新增 `ElementValidatorTest`、`AdjudicationRulesTest`、`AdjudicationAssemblerTest`、`AdjudicationControllerTest`、`ExportControllerTest`、`ExportNamingTest`、`ExportContentBuilderTest`、`ExportWorkerTest`、`ExportStorageTest`、`SharedAnnotationRuleVectorsTest` 及 005 入口状态测试等。
-  - 前端：`pnpm test` → **24 files / 118 tests 通过**；`pnpm typecheck`、`pnpm build` 通过（本机 Node 24 需 `NODE_OPTIONS=--no-experimental-webstorage`）。
+  - 前端（B 初始交付）：`pnpm test` → **24 files / 118 tests 通过**；`pnpm typecheck`、`pnpm build` 通过（本机 Node 24 需 `NODE_OPTIONS=--no-experimental-webstorage`）；A 集成后最终门禁为 33 files / 272 tests。
   - 真实 MySQL 8：从空库应用 V1–V9；真实 HTTP 核心流程 **59 项断言通过**（008→009→010 三阶段、0.857 F1、来源映射三类、结果、JSON/XLSX/PNG 导出、幂等、权限、管理员导出摘要；另实测参与者导出记录列表返回 3 条），边界流程 **35 项断言通过**（0.80 F1 确认返回 422 `CONSISTENCY_NOT_QUALIFIED`、无效批注 422 且状态不变、合法打回三类批注、重提/取消/移交、原裁定者写 403、专家确认、批注可见性回收、专家结束后原裁定者恢复 pending 视图）；另实测 element 锁定后提交 409、非裁定者 pending 403、重复开始 409、`ALREADY_CONFIRMED` 错误详情以及确认后保存/取消 409。
   - 多文书真实链路：两文书任务第一份文书关系确认后 `result` 仍返回 409、任务未完成；第二份确认后任务 `completed`，`result` 与 JSON 导出均含两份文书（30 项断言通过；结果页多文书展示测试通过）。
   - 并发真实链路：26 项断言通过（两组脚本）——并发 start/confirm 不同 requestId 一成功一 409，同 requestId 两次 200 且只创建一条记录；并发 confirm 失败方返回 409 `ALREADY_CONFIRMED`；并发 reject/confirm、cancel/confirm、transfer/confirm 均恰好一个成功，样本中打回与取消分别胜出并解锁阶段、确认在移交竞争中胜出且未发生移交；DB 抽查各裁定阶段仅 1 条裁定记录。缓存修复后复跑核心 59、边界 35、两文书 30 项断言全部通过。
@@ -26,6 +27,6 @@
   - 011 边界真实链路：16 项断言通过——无正文打回 200、无批注列表、阶段重开；空白批注文本 422 且记录仍为 draft；非专家成员移交 422 且未记录移交；有效移交后专家打回 200、阶段重开。
   - 真实数据库抽查：task1 关系阶段两名标注员的当前版本状态分别为 `rejected`/`adopted`，符合“其余参与版本 rejected”的口径。
 - 遗留与需评审事项：
-  - A 的 008–011 工作台与 013 图示渲染 UI 尚未在 main，页面验收、010/011 入口到工作台的真实浏览器链路及结果页自动图示仍未完成；B 已提供对应后端接口、005 入口数据和 012 结果/导出页。C 的 014/015 现有测试尚未消费本分支新增的共享向量；待 C 接入后再做最终共享规则复核。
-  - `GET /tasks/{taskId}/exports` 是 B 为参与者查看导出记录补充的 operation（Spec 012 Contract 影响未列出），以及 `MyTaskAction.adjudicationId`、单记录裁定、客户端 result + 服务端来源推导、F1 起止点/默认基底口径，均需 A/团队评审确认。
-  - 事务回滚/故障注入尚未做真实集成压测；A 的最终 UI 接入后需复核切割 GET/PUT 契约 oneOf 的生成类型窄化。
+  - A 的 008–011 工作台、011 批注页、013 图示 UI 与 012 自动图示导出已随 PR #24 合入并完成 A 终验（A 的真实浏览器链路与文件下载校验证据见 `logs/2027-01-02-1948-A-deepseek-harness-stage3-acceptance-workbenches-diagram.md`）；Spec 008–016 已更新为已验收（2027-01-02）。C 的 014/015 测试尚未消费本分支共享向量；待 C 接入后再做最终共享规则复核。
+  - `GET /tasks/{taskId}/exports`、`MyTaskAction.adjudicationId` 以及单记录裁定、客户端 result + 服务端来源推导、F1 起止点/默认基底的口径已由 A 在 010/012 验收记录中确认；契约 0.9.0（A 补充裁定响应的 `document`/`elements`/`experts`）与上述实现口径仍待团队正式评审留痕。
+  - 事务回滚/故障注入尚未做真实集成压测；A 的最终 UI 接入、契约 0.9.0 生成类型同步与合并后门禁已由 A/B 复核通过。
