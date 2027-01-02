@@ -75,7 +75,7 @@
 | AC-01 | API / Contract Test  | 以裁定者读取待裁定；以标注员、其他用户、匿名分别调用                  | 真实 HTTP：裁定者读取待裁定 200；标注员和管理员读取 element pending 403；cutting/element 两份提交均可读取。未单独实测匿名 401（由既有安全配置覆盖）。 |
 | AC-02 | API + 单元测试       | 用两份有差异的版本验证差异项与一致率；一份提交时也验证                 | 真实 HTTP：切割/要素/关系待裁定返回两两一致率与差异项（切割最小 0.857142、要素平均 0.285714、关系平均 0）；AdjudicationRulesTest 覆盖阈值严格性、差异项与单提交无门槛。 |
 | AC-03 | API / 并发测试       | 开始裁定后提交标注；重复/并发开始裁定，检查 `409` 与唯一草稿            | 真实 HTTP：开始后 element mine locked=true/writable=false，提交 409；重复 start 返回 409；真实并发 start：不同 requestId 一成功一 409，相同 requestId 两次 200 且 DB 仅 1 条裁定记录；阶段行锁与幂等保证唯一草稿。 |
-| AC-04 | API / Service Test   | 不指定基底开始切割/要素裁定，检查默认基底；显式指定基底                 | 真实 HTTP：切割同平均值平局时按版本标识选最近提交（B），要素默认选最近提交（A2）；AdjudicationRulesTest 覆盖平均 F1 最高选择；显式 baseVersionId 的分支已实现，未单独真实 HTTP 复测。 |
+| AC-04 | API / Service Test   | 不指定基底开始切割/要素裁定，检查默认基底；显式指定基底                 | 真实 HTTP：切割同平均值平局时按版本标识选最近提交（B），要素默认选最近提交（A2）；显式 `baseVersionId` 选中 3 单元提交，后续要素基础为 3 个（默认最近提交为 4 个）；AdjudicationRulesTest 覆盖平均 F1 最高选择。 |
 | AC-05 | API + 组件测试       | 选择差异、编辑、保存草稿退出并重新进入，比较草稿恢复与原始数据不变     | 真实 HTTP：保存含 result/selections/edits 的草稿后重新 GET 恢复（result 5 个元素、selections/edits 各 1 项），阶段仍 adjudicating；前端逐项/退出恢复 UI 待 A。 |
 | AC-06 | API / 单元测试       | 按阶段提交允许/不允许的手动编辑；检查来源映射三类来源                   | 真实 HTTP 与 DB：最终结果含继承、来源版本、裁定者编辑三类来源；切割来源含手工拆分与采用他版；ElementValidatorTest 覆盖要素不可增删/改边界。 |
 | AC-07 | API / 集成测试       | 切割一致率 0.86 时确认，检查版本、来源、阶段、要素 1:1 基础             | 真实 HTTP：一致率 0.857142 确认成功，阶段进入 element，1:1 生成 7 个要素；来源版本经端口标记（cutting 样本两份均被采用故均 adopted；未采纳版本标记为 rejected 由关系样本 DB 抽查覆盖）。 |

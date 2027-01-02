@@ -65,10 +65,10 @@
 | ----- | -------------------- | ---------------------------------------------------------------------- | ---------------- |
 | AC-01 | API + 组件测试       | 准备统一切割版本与要素标注员，检查要素列表、序号和只读边界             | 后端真实 HTTP 通过：切割确认后 element/mine 返回与统一切割快照 1:1 的按序要素；单测覆盖标签集合；要素工作台 UI 待 A 合入。 |
 | AC-02 | API / 组件测试       | 为要素选择 SM、SM-C，保存后检查草稿组合                               | ElementValidatorTest 通过（SM+SM-C 为合法组合，草稿/提交集合校验）；真实 HTTP 完整要素提交通过；前端标签区与二级标签联动待 A。 |
-| AC-03 | API / Contract Test  | 从 SM/SM-C 改 GM 后读取；提交非法子类型组合，检查清空与 `422`          | ElementValidatorTest 拒绝 GM+SM-C、IS+GM-L 等组合；服务端只接收合法组合，真实 HTTP 合法草稿/提交通过；一级标签切换时清空二级标签由前端完成，待 A 验证。 |
-| AC-04 | API / Contract Test  | 分别提交含未分配要素、缺 GM/SM 子类型的版本，检查 `422`；补齐后检查成功 | ElementValidatorTest 覆盖待分配、缺子类型拒绝；真实 HTTP 完整合法要素提交通过；追加非法 HTTP 专门用例未单独执行。 |
+| AC-03 | API / Contract Test  | 从 SM/SM-C 改 GM 后读取；提交非法子类型组合，检查清空与 `422`          | ElementValidatorTest 拒绝 GM+SM-C、IS+GM-L 等组合；真实 HTTP GM+SM-C 提交返回 422，合法草稿/提交通过；一级标签切换时清空二级标签由前端完成，待 A 验证。 |
+| AC-04 | API / Contract Test  | 分别提交含未分配要素、缺 GM/SM 子类型的版本，检查 `422`；补齐后检查成功 | 真实 HTTP：缺要素、GM 缺子类型提交返回 422，草稿可保存残缺标签；补齐后两名标注员合法提交成功；ElementValidatorTest 覆盖待分配/缺子类型规则。 |
 | AC-05 | API / Service Test   | 提交完整合法版本，比较其要素数量/顺序/区间与统一切割版本               | ElementValidatorTest 校验统一 key 集合与顺序；真实 MySQL 流程中切割确认含 7 个元素，要素提交后快照数量/顺序/区间保持一致。 |
-| AC-06 | API / Contract Test  | 提交夹带增删要素或修改边界字段，检查拒绝且数据不变                     | ElementValidatorTest 拒绝缺失、额外、重复要素 key；请求字段级 unknown 由阶段 DTO 捕获并在服务端拒绝；真实 HTTP 专门用例未单独执行。 |
+| AC-06 | API / Contract Test  | 提交夹带增删要素或修改边界字段，检查拒绝且数据不变                     | 真实 HTTP 夹带 start 边界字段的提交返回 422、阶段保持 annotating；ElementValidatorTest 拒绝缺失、额外、重复要素 key；DB 抽查仅 2 条有效版本。 |
 | AC-07 | API + 集成测试       | 重复提交、开始裁定后提交、打回后提交，检查版本/锁定/解锁               | 元素阶段实测：开始裁定后 locked=true/writable=false，提交返回 409；重提/锁定与切割共用 AnnotationStageSupport，切割阶段的打回重开/重提已在真实 HTTP 验证；要素连续第二版本提交与打回后重提未单独在真实 HTTP 复测。 |
 | AC-08 | 组件 / 人工可访问性  | 切换过滤高亮；仅用键盘选要素、选标签并检查焦点与名称                   | 未执行；A 的要素工作台 UI 尚未合入。 |
 | AC-09 | 组件测试             | 模拟四态响应，检查显示与互斥                                           | 未执行；前端工作台待 A；后端接口可返回无统一快照/无数据状态。 |

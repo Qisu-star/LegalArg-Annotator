@@ -85,10 +85,10 @@
 | AC-09 | API / 权限测试       | 参与者/非参与者/管理员查询导出记录，检查范围与字段                       | 真实 HTTP：管理员任务列表返回导出摘要且无 documents/下载地址；管理员和非参与者不能访问记录/下载；参与者结果页通过参与者导出列表与管理员摘要单测覆盖记录查看；非参与者/管理员返回 403 的控制由 ExportAccessGuard 统一实现。 |
 | AC-10 | API / 单元测试       | 校验导出对象字符区间还原原文与来源映射逐项对应                          | 真实 HTTP：最终结果含 16 项来源映射（继承/来源版本/裁定者编辑），导出 JSON 保留映射与字符索引；TaskResultView 按索引切片展示原文，ExportContentBuilderTest 断言 Excel 行值与来源；关系阶段 DB 抽查 adopted/rejected。 |
 | AC-11 | 组件测试             | 模拟四态与导出进度，检查显示与键盘操作                                  | TaskResultView 8 个单测覆盖加载、成功、未完成、错误+重试、多文书展示、数据导出创建、图片上传流程与服务端校验错误；进度使用原生 progressbar；未做完整读屏/键盘人工走查；最终四态与 013 图示视图待 A 模板。 |
-| AC-12 | API / Contract Test  | 完成任务的参与者上传图示并携 `diagramUploadId` 导出；构造异常上传       | 真实 HTTP：PNG 上传 201，PNG 导出成功并可下载；图片导出缺 uploadId、重复消费上传均返回 422；未完成任务的上传、跨任务、过期上传与格式/文件非法用例由 access guard/校验实现，未逐项真实复测。 |
+| AC-12 | API / Contract Test  | 完成任务的参与者上传图示并携 `diagramUploadId` 导出；构造异常上传       | 真实 HTTP：PNG 上传 201，PNG 导出成功并可下载；管理员/非参与者上传 403；非法格式、PNG 伪装 JPG、无效 PNG、空文件、缺文件、缺格式 422；格式不匹配、复用已消费上传 422；未完成任务上传 409；DB 抽查失败请求未落库；跨任务、过期上传与匿名 401 未单独复测。 |
 
 ## 验收记录
 
 - 仓库门禁（阶段 3 B）：`mvn test` 220 tests 通过；`pnpm test` 24 files / 118 tests 通过；`pnpm typecheck`、`pnpm build` 通过。真实 MySQL 8 + Flyway V1–V9 与 HTTP 核心流程（59 项断言）通过；后端单测另覆盖异步 worker 失败安全提示、成功导出后的上传目录清理与存储路径越界拒绝（ExportWorkerTest/ExportStorageTest）；`ExportControllerTest` 覆盖导出记录列表、创建 202、下载附件头与图示 multipart 上传；证据见 2027-01-02 的 B 阶段 3 日志。
 - 人工验收：未完成；A 的 013 图示渲染与结果/导出 UI 模板尚未合入。B 已实现 `TaskResultView` 并按现有共享页面语言接入 result/export 入口；实现补充了参与者导出记录列表 operation `GET /tasks/{taskId}/exports`（不在 Spec 012 原 operation 列表），需团队评审。
-- 已知限制：图片导出页面目前通过上传 013 渲染产物桥接，未在服务端重绘；真实失败导出/重试、多文件 ZIP、跨任务与过期上传、未完成任务上传及匿名拒绝未单独在真实 HTTP 复测；A 的 013 自动渲染和最终页面验收仍未完成。
+- 已知限制：图片导出页面目前通过上传 013 渲染产物桥接，未在服务端重绘；真实失败导出/重试、多文件 ZIP、跨任务与过期上传及匿名拒绝未单独在真实 HTTP 复测；A 的 013 自动渲染和最终页面验收仍未完成。
