@@ -84,6 +84,6 @@
 
 - 仓库门禁与真实联调（2026-12-31，阶段 2 B 复核）：后端 `mvn test` 127 tests，0 failures，0 errors；前端 13 test files / 65 tests 通过，`vue-tsc --noEmit` 与 `vite build` 通过（B 使用 IntelliJ JBR 21 + Maven 3.9.11，release 17；前端测试在本机 Node 24 需 `NODE_OPTIONS=--no-experimental-webstorage`，详见 `logs/2026-12-31-1527-B-deepseek-harness-006-007-workbench-review.md`）。A 的阶段 1 验收（PR #10）在真实 MySQL/HTTP 上覆盖任务创建后的我的任务与管理员任务列表；A 的 PR #12 在真实 MySQL + 后端 + API 模式前端 + 无头 Edge 中验证从“我的任务”进入切割工作台并完成草稿/提交/重提，新增 `MyTaskAction.stage/docId` 入口目标字段。
 - 阶段 2 最终验收（2026-12-31，A，M2）：后端 130 tests、前端 13 files / 73 tests、`pnpm build` exit 0；最终代码上复跑最小闭环和双标注员提交后的待裁定入口：后端返回 `adjudicate` 的 `enabled/stage/docId` 正确，点击显示“暂未开放”提示且不跳转；指南写方法 405、退出接口 204 也通过。
-- 阶段 3 B 更新（2027-01-02）：后端接入导出摘要、批注/专家/裁定入口状态与 `adjudicationId`，前端接通 result/export 结果页；真实 MySQL/HTTP 验证管理员导出摘要、打回后 comments 入口、专家移交后 adjudicate 入口与结果/导出权限。后端 210 tests、前端 24 files / 117 tests、`pnpm build` 通过；A 的 008–011 工作台 UI 仍待联调。
+- 阶段 3 B 更新（2027-01-02）：后端接入导出摘要、批注/专家/裁定入口状态与 `adjudicationId`，前端接通 result/export 结果页；真实 MySQL/HTTP 验证管理员导出摘要、打回后 comments 入口、专家移交后 adjudicate 入口与结果/导出权限。后端 220 tests、前端 24 files / 117 tests、`pnpm build` 通过；A 的 008–011 工作台 UI 仍待联调。
 - 人工验收：未执行完整键盘/读屏人工走查。
 - 已知限制：当前工作台为单文书视图，`MyTaskItem` 未提供完整逐文书阶段列表（入口目标字段只定位当前动作所对应的文书），多文书切换需在 A 的 008–011 工作台继续确认；阶段 3 B 已补齐 comments/adjudicate 入口数据、`MyTaskAction.adjudicationId`、专家移交状态与结果/导出路由到 `TaskResultView`，但 A 的 010/011 裁定与批注页面尚未合入，相关入口仍会在前端显示暂未开放提示；004 页面多文书 UI 尚未实现；A 的真实浏览器链路与阶段 2 验收记录保持原结论，B 未独立重跑 A 的浏览器链路。
