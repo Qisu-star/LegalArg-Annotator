@@ -1,7 +1,7 @@
 # 2027-01-02 20:41 — [工程] 根级 `pnpm dev` 一键启动脚本（保留原分别启动命令）
 
 - 填写人：A / DeepSeek Harness
-- 分支 / 提交：`chore/root-dev-command`（基于 `main` `6bbb327`）/ 本次提交（PR 待创建）
+- 分支 / 提交：`chore/root-dev-command`（基于 `main` `6bbb327`）/ `b2288b6`；PR #26：<https://github.com/Qisu-star/LegalArg-Annotator/pull/26>
 - 关联 Spec / AC：工程脚本（无业务 Spec 变更；对应 README 快速开始）
 - 完成内容：
   - 新增根 `package.json`：`dev`（`node scripts/dev.mjs`）、`dev:db`（`docker compose up -d`）、`dev:api`（`cd backend && mvn spring-boot:run`）、`dev:web`（`cd frontend && pnpm dev`）。
@@ -14,5 +14,5 @@
   - 测试后终止脚本进程树，确认 8080/5173 监听释放、`legalarg-mysql` 仍 healthy、`3307` 保持；测试期间 fresh DB 完成 Flyway V1–V9 迁移并初始化管理员（当前 `.env` 的 `ADMIN_USERNAME`/`ADMIN_PASSWORD`）。
   - 未自动化项：在真实交互终端按 `Ctrl+C` 的停止路径未单独自动化（与测试所用同一 `killTree` 逻辑；测试使用 `taskkill /T /F` 释放端口）；`pnpm dev --skip-db` 与 `pnpm dev:api`/`dev:web` 未单独实测（参数/脚本路径与实测入口一致）。
 - 遗留 / 下一步：
-  - 待评审合并本工程小 PR；此前 ignored 的 `.spike/start-dev.ps1` 可继续保留作备用，不需要提交。
+  - 待评审合并 PR #26；此前 ignored 的 `.spike/start-dev.ps1` 可继续保留作备用，不需要提交。
   - 合并后 README 的快速开始提供两种方式：根目录 `pnpm dev` 一键启动（默认），以及原步骤 1–4 的分别启动。
