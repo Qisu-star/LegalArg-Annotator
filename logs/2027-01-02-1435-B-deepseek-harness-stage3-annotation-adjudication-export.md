@@ -14,10 +14,11 @@
   - 验收证据：Spec 008–012 的验证映射与验收记录已按实际执行情况回填（未执行的前端/并发项保留说明，不把 Spec 状态改为已验收）。
 - 验证：
   - 后端：`mvn test`（工作区 `.m2repo`，JBR 21，`-DargLine=-Djdk.attach.allowAttachSelf=true -Dnet.bytebuddy.experimental=true`）→ **220 tests, 0 failures, 0 errors**；新增 `ElementValidatorTest`、`AdjudicationRulesTest`、`AdjudicationAssemblerTest`、`AdjudicationControllerTest`、`ExportControllerTest`、`ExportNamingTest`、`ExportContentBuilderTest`、`ExportWorkerTest`、`ExportStorageTest`、`SharedAnnotationRuleVectorsTest` 及 005 入口状态测试等。
-  - 前端：`pnpm test` → **24 files / 117 tests 通过**；`pnpm typecheck`、`pnpm build` 通过（本机 Node 24 需 `NODE_OPTIONS=--no-experimental-webstorage`）。
+  - 前端：`pnpm test` → **24 files / 118 tests 通过**；`pnpm typecheck`、`pnpm build` 通过（本机 Node 24 需 `NODE_OPTIONS=--no-experimental-webstorage`）。
   - 真实 MySQL 8：从空库应用 V1–V9；真实 HTTP 核心流程 **59 项断言通过**（008→009→010 三阶段、0.857 F1、来源映射三类、结果、JSON/XLSX/PNG 导出、幂等、权限、管理员导出摘要；另实测参与者导出记录列表返回 3 条），边界流程 **35 项断言通过**（0.80 F1 确认返回 422 `CONSISTENCY_NOT_QUALIFIED`、无效批注 422 且状态不变、合法打回三类批注、重提/取消/移交、原裁定者写 403、专家确认、批注可见性回收、专家结束后原裁定者恢复 pending 视图）；另实测 element 锁定后提交 409、非裁定者 pending 403、重复开始 409、`ALREADY_CONFIRMED` 错误详情以及确认后保存/取消 409。
+  - 多文书真实链路：两文书任务第一份文书关系确认后 `result` 仍返回 409、任务未完成；第二份确认后任务 `completed`，`result` 与 JSON 导出均含两份文书（30 项断言通过；结果页多文书展示测试通过）。
   - 真实数据库抽查：task1 关系阶段两名标注员的当前版本状态分别为 `rejected`/`adopted`，符合“其余参与版本 rejected”的口径。
 - 遗留与需评审事项：
   - A 的 008–011 工作台与 013 图示渲染 UI 尚未在 main，页面验收、010/011 入口到工作台的真实浏览器链路及结果页自动图示仍未完成；B 已提供对应后端接口、005 入口数据和 012 结果/导出页。C 的 014/015 现有测试尚未消费本分支新增的共享向量；待 C 接入后再做最终共享规则复核。
   - `GET /tasks/{taskId}/exports` 是 B 为参与者查看导出记录补充的 operation（Spec 012 Contract 影响未列出），以及 `MyTaskAction.adjudicationId`、单记录裁定、客户端 result + 服务端来源推导、F1 起止点/默认基底口径，均需 A/团队评审确认。
-  - 并发开始/确认、事务故障注入与多文书完整链路尚未做真实集成压测；A 的最终 UI 接入后需复核切割 GET/PUT 契约 oneOf 的生成类型窄化。
+  - 并发开始/确认与事务故障注入尚未做真实集成压测；A 的最终 UI 接入后需复核切割 GET/PUT 契约 oneOf 的生成类型窄化。

@@ -140,8 +140,9 @@
 - 共享规则复核与对齐：直接复用 C 的 `AnnotationTagCatalog`、`AnnotationRelationRules`（含嵌套表达式与规范化）；新增 `testdata/annotation/shared-rules.json` 跨语言向量，B 后端 `SharedAnnotationRuleVectorsTest` 4 项与前端 `sharedAnnotationRules.spec.ts` 2 项已消费；C 的 014/015 测试待接入，未修改共享规则实现。
 - 本地验证：
   - 后端：`mvn test` → 220 tests，0 failures/errors（含 ElementValidator、AdjudicationRules、AdjudicationAssembler、AdjudicationControllerTest、ExportControllerTest、ExportNaming、ExportContentBuilder、ExportWorkerTest、ExportStorageTest、SharedAnnotationRuleVectorsTest 等新增测试；JBR 21 上按既有环境加 `-Djdk.attach.allowAttachSelf=true -Dnet.bytebuddy.experimental=true`）。
-  - 前端：`pnpm test` → 24 files / 117 tests 通过（`NODE_OPTIONS=--no-experimental-webstorage` 规避本机 Node 24 的 jsdom localStorage 冲突）；`pnpm typecheck`、`pnpm build` 通过。
+  - 前端：`pnpm test` → 24 files / 118 tests 通过（`NODE_OPTIONS=--no-experimental-webstorage` 规避本机 Node 24 的 jsdom localStorage 冲突）；`pnpm typecheck`、`pnpm build` 通过。
   - 真实 MySQL：MySQL 8.0 + Flyway 从空库应用 V1–V9 成功；真实 HTTP 核心流程 59 项断言通过（008→009→010 三阶段、来源映射、结果、JSON/XLSX/PNG 导出、幂等、权限、管理员摘要），边界流程 35 项断言通过（0.80 门槛 422、打回/批注/重提、取消、移交专家、原裁定者 403、专家确认、批注可见性回收、专家结束后原裁定者恢复）；另实测裁定中标注提交 409、非裁定者 pending 403、重复开始 409、`ALREADY_CONFIRMED` details、确认后保存/取消 409。
+  - 多文书真实链路：两文书任务第一份关系确认后 result 仍返回 409、任务未完成；第二份确认后任务 completed，result 与 JSON 导出均含两份文书（30 项断言通过）；TaskResultView 多文书展示单测通过。
   - 真实数据库抽查：task1 relation 阶段两名标注员当前版本分别为 rejected/adopted；确认后的裁定记录重复确认返回 `ALREADY_CONFIRMED` 并带 `adjudicationId`/`adjudicationVersionId`。
 - 未完成 / 待联调：
   - A 的 008–011 工作台、013 图示渲染 UI 尚未在 main；相应页面验收、MyTasks 的 adjudicate/comments 路由接线、结果页图示渲染仍未完成。

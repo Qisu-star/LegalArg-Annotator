@@ -80,13 +80,13 @@
 | AC-06 | API / 单元测试       | 按阶段提交允许/不允许的手动编辑；检查来源映射三类来源                   | 真实 HTTP 与 DB：最终结果含继承、来源版本、裁定者编辑三类来源；切割来源含手工拆分与采用他版；ElementValidatorTest 覆盖要素不可增删/改边界。 |
 | AC-07 | API / 集成测试       | 切割一致率 0.86 时确认，检查版本、来源、阶段、要素 1:1 基础             | 真实 HTTP：一致率 0.857142 确认成功，阶段进入 element，1:1 生成 7 个要素；来源版本经端口标记（cutting 样本两份均被采用故均 adopted；未采纳版本标记为 rejected 由关系样本 DB 抽查覆盖）。 |
 | AC-08 | API / Contract Test  | 构造 0.80 与 0.79，确认应返回 `422 CONSISTENCY_NOT_QUALIFIED` 且无写入  | 真实 HTTP：恰好 0.80 确认返回 422 `CONSISTENCY_NOT_QUALIFIED`，记录仍 draft、阶段仍 adjudicating；0.79 由同一严格阈值规则覆盖（AdjudicationRulesTest）。 |
-| AC-09 | API / 集成测试       | 要素/关系低一致率但合法时确认，检查阶段推进与最终数据                  | 真实 HTTP：要素平均一致率 0.285714、关系平均 0 时仍可确认并推进；最终关系快照包含切割/要素/关系数据。 |
+| AC-09 | API / 集成测试       | 要素/关系低一致率但合法时确认，检查阶段推进与最终数据                  | 真实 HTTP：要素平均一致率 0.285714、关系平均 0 时仍可确认并推进；最终关系快照包含切割/要素/关系数据；两文书任务第一份关系确认后任务未完成，第二份确认后才 completed，结果与 JSON 导出均含两份文书。 |
 | AC-10 | API / 单元测试       | 两份完全一致样本与不同样本整份采纳，检查提示与来源映射                 | 后端支持整份基底结果直接确认，来源映射按对象指向基底（AdjudicationAssemblerTest、真实来源映射）；全部一致提示与一键确认交互待 A 工作台。 |
 | AC-11 | API / 并发测试       | 重复确认、并发确认、确认后编辑，检查 `409`、唯一版本与不可编辑         | 真实 HTTP：重复确认返回 409 `ALREADY_CONFIRMED`，details 带原 adjudicationId/adjudicationVersionId；确认后保存草稿/取消均返回 409 `ALREADY_CONFIRMED`；真实并发确认未做。 |
 | AC-12 | API / 集成测试       | 注入校验/持久化失败检查回滚；成功后检查裁定记录与来源映射              | 成功路径经真实 MySQL 验证：裁定记录保存裁定者、起止时间、结果与 16 项来源映射；未做数据库故障注入。 |
 
 ## 验收记录
 
-- 仓库门禁（阶段 3 B）：`mvn test` 220 tests 通过；`pnpm test` 24 files / 117 tests 通过；`pnpm typecheck`、`pnpm build` 通过。真实 MySQL 8 + Flyway V1–V9 与 HTTP 核心/边界流程通过；`AdjudicationControllerTest` 覆盖待裁定/开始/确认接口的请求解析与响应序列化；证据见 2027-01-02 的 B 阶段 3 日志。
+- 仓库门禁（阶段 3 B）：`mvn test` 220 tests 通过；`pnpm test` 24 files / 118 tests 通过；`pnpm typecheck`、`pnpm build` 通过。真实 MySQL 8 + Flyway V1–V9 与 HTTP 核心/边界流程通过；`AdjudicationControllerTest` 覆盖待裁定/开始/确认接口的请求解析与响应序列化；证据见 2027-01-02 的 B 阶段 3 日志。
 - 人工验收：未完成；A 的 010 裁定工作台 UI 尚未合入，真实浏览器对比/逐项拼装待联调。
 - 已知限制：单记录裁定（draft 与 confirmed 同 ID）、客户端 result + 服务端来源推导、切割 F1 含起止点及默认基底口径为本分支实现提案，待 A/团队确认；差异对齐算法与默认基底在契约/实现中细化；ADJ-52 裁定记录查看页（P1）不在本批；真实并发与故障注入未做集成压测。

@@ -75,7 +75,7 @@
 | AC-03 | API / Contract Test  | 管理员请求 `GET /tasks`，检查元数据字段与内容字段缺省                 | 自动化通过：TaskQueryServiceTest、TaskQueryControllerTest、TaskManagementView.spec；A 的阶段 1 验收真实 HTTP 覆盖管理员列表元数据；阶段 3 B 已由 export 模块的 `ExportSummaryQuery` 接入导出摘要，真实 MySQL/HTTP 验证管理员列表返回 exports 元数据（JSON/XLSX/PNG），不含 documents 或下载地址 |
 | AC-04 | API / 人工            | 查找删除入口；以创建者/管理员调用删除地址，确认无成功删除与数据保留   | 无删除 operation 与界面入口；TaskManagementView.spec 确认无删除入口；未做数据库保留集成 |
 | AC-05 | API + E2E            | 以不同角色/阶段/打回/完成状态登录，检查角色、细分状态与入口可用性     | 自动化通过：TaskQueryServiceTest 覆盖角色/阶段/入口与置灰原因，MyTasksView.spec 覆盖前端展示与暂未开放入口提示；A 的 PR #12 增加 `MyTaskAction.stage/docId`，并经真实 MySQL + 浏览器验证从“我的任务”点击切割标注进入工作台；A/B 联调修复后，待裁定阶段的裁定者入口以及完成后的结果/导出等暂未接入前端的可用入口，点击时显示“暂未开放：对应工作台将在后续阶段提供”，不再静默无反应（真实 MySQL + 无头 Edge 待裁定链路验证）；阶段 3 B 已提供 comments（真实打回后启用并带 adjudicationId）、专家移交后 adjudicate 的启用/原裁定者置灰与“已打回（待重新标注）”摘要，并把 result/export 入口接到 TaskResultView；A 的 008–011 页面接线仍待完成 |
-| AC-06 | API / Contract Test  | 构造两份文书任务，分别完成一份与两份，检查任务整体状态               | 阶段 3 B 已由 010 实现“全部文书关系阶段完成才置 completed”，并在单文书任务真实 MySQL/HTTP 上验证 completed；两文书一份完成一份未完成的整体状态未单独真实 HTTP 复测 |
+| AC-06 | API / Contract Test  | 构造两份文书任务，分别完成一份与两份，检查任务整体状态               | 阶段 3 B 真实 MySQL/HTTP 两文书任务验证：第一份关系确认后 `result` 仍返回 409、任务未完成；第二份确认后任务 completed，`result` 与 JSON 导出均含两份文书（30 项断言通过） |
 | AC-07 | API + 组件测试       | 带筛选/分页/无匹配查询，并模拟加载/空/错误状态                      | 自动化通过：服务层分页参数校验、TaskQueryControllerTest、MyTasksView/TaskManagementView 的筛选/空/错误状态；A 的阶段 1 验收真实 HTTP 覆盖我的任务/管理员列表查询，排序与分页边界仍主要依赖自动化 |
 | AC-08 | 组件 / 浏览器测试    | 以管理员与普通用户登录检查导航；仅用键盘操作筛选                   | 沿用 A 的路由/导航权限测试（未改动）；页面筛选控件保留 label 与键盘可用性 |
 | AC-09 | API / 人工            | 查找并尝试人员/文书/指南变更、删除入口，确认任务创建后无可用接口     | 未提供任务人员/文书/指南修改或删除 operation；界面无相关入口；未做数据库级保留集成 |
@@ -84,6 +84,6 @@
 
 - 仓库门禁与真实联调（2026-12-31，阶段 2 B 复核）：后端 `mvn test` 127 tests，0 failures，0 errors；前端 13 test files / 65 tests 通过，`vue-tsc --noEmit` 与 `vite build` 通过（B 使用 IntelliJ JBR 21 + Maven 3.9.11，release 17；前端测试在本机 Node 24 需 `NODE_OPTIONS=--no-experimental-webstorage`，详见 `logs/2026-12-31-1527-B-deepseek-harness-006-007-workbench-review.md`）。A 的阶段 1 验收（PR #10）在真实 MySQL/HTTP 上覆盖任务创建后的我的任务与管理员任务列表；A 的 PR #12 在真实 MySQL + 后端 + API 模式前端 + 无头 Edge 中验证从“我的任务”进入切割工作台并完成草稿/提交/重提，新增 `MyTaskAction.stage/docId` 入口目标字段。
 - 阶段 2 最终验收（2026-12-31，A，M2）：后端 130 tests、前端 13 files / 73 tests、`pnpm build` exit 0；最终代码上复跑最小闭环和双标注员提交后的待裁定入口：后端返回 `adjudicate` 的 `enabled/stage/docId` 正确，点击显示“暂未开放”提示且不跳转；指南写方法 405、退出接口 204 也通过。
-- 阶段 3 B 更新（2027-01-02）：后端接入导出摘要、批注/专家/裁定入口状态与 `adjudicationId`，前端接通 result/export 结果页；真实 MySQL/HTTP 验证管理员导出摘要、打回后 comments 入口、专家移交后 adjudicate 入口与结果/导出权限。后端 220 tests、前端 24 files / 117 tests、`pnpm build` 通过；A 的 008–011 工作台 UI 仍待联调。
+- 阶段 3 B 更新（2027-01-02）：后端接入导出摘要、批注/专家/裁定入口状态与 `adjudicationId`，前端接通 result/export 结果页；真实 MySQL/HTTP 验证管理员导出摘要、打回后 comments 入口、专家移交后 adjudicate 入口与结果/导出权限。后端 220 tests、前端 24 files / 118 tests、`pnpm build` 通过；A 的 008–011 工作台 UI 仍待联调。
 - 人工验收：未执行完整键盘/读屏人工走查。
 - 已知限制：当前工作台为单文书视图，`MyTaskItem` 未提供完整逐文书阶段列表（入口目标字段只定位当前动作所对应的文书），多文书切换需在 A 的 008–011 工作台继续确认；阶段 3 B 已补齐 comments/adjudicate 入口数据、`MyTaskAction.adjudicationId`、专家移交状态与结果/导出路由到 `TaskResultView`，但 A 的 010/011 裁定与批注页面尚未合入，相关入口仍会在前端显示暂未开放提示；004 页面多文书 UI 尚未实现；A 的真实浏览器链路与阶段 2 验收记录保持原结论，B 未独立重跑 A 的浏览器链路。

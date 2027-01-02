@@ -133,6 +133,27 @@ describe('TaskResultView（Spec 012 结果与导出页面接线）', () => {
     expect(wrapper.find('form.result-export-form').exists()).toBe(true)
   })
 
+  it('多文书任务的最终结果按文书分别展示', async () => {
+    const firstDocument = result.documents[0]!
+    const secondDocument = {
+      ...firstDocument,
+      docId: 'D2',
+      name: '文书二',
+      finalAdjudicationVersionId: 'A2',
+    }
+    mockGetTaskResult.mockResolvedValueOnce({
+      ...result,
+      documents: [firstDocument, secondDocument],
+    })
+    wrapper = await mountView()
+    await flushPromises()
+
+    const documents = wrapper.findAll('article.result-document')
+    expect(documents).toHaveLength(2)
+    expect(documents[0].text()).toContain('文书一')
+    expect(documents[1].text()).toContain('文书二')
+  })
+
   it('加载中显示加载反馈，完成后切换为结果', async () => {
     let resolveResult: (value: TaskResult) => void = () => undefined
     mockGetTaskResult.mockImplementationOnce(
