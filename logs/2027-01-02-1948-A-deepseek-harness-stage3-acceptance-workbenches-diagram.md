@@ -1,0 +1,22 @@
+# 2027-01-02 19:48 — [008–016] 阶段 3 A 侧补齐（008–011 工作台 / 013 图示 / 012 集成）与最终验收
+
+- 填写人：A / DeepSeek Harness
+- 分支 / 提交：`feat/stage3-a-workbenches-diagram`（基于 `main` `f824c56`）/ `b76f8c1`；PR #24：<https://github.com/Qisu-star/LegalArg-Annotator/pull/24>（CLEAN / MERGEABLE；另观察到 B 的开放 PR #23“过期上传清理独立事务并补齐格式验证”，不在本 PR 范围，待团队处理）
+- 关联 Spec / AC：008、009、010、011、012、013（并复核 014–016）；对应各 Spec AC-01..AC-12 的 A 侧验证映射已更新
+- 完成内容：
+  - 复核结论：合并后 `main` 上 B/C 后端与教学接线门禁通过，但 008–011 工作台、011 批注页、013 图示 UI 缺失、012 结果页缺自动图示、008–016 Spec 为草案，故先补齐 A 侧再验收。
+  - 契约 0.9.0：`AdjudicationPending` 增加 `document`、`elements`；`AdjudicationDetail` 增加 `document`、`experts`（任务配置专家，空=未配置）；`GET /tasks/{taskId}/exports` 纳入 012；重新生成 `frontend/src/api/schema.d.ts`；后端 `AdjudicationPendingView/AdjudicationDetailView/AdjudicationExpertView` 与 `AdjudicationService`、`AdjudicationControllerTest` 同步（不改核心业务语义与迁移，仍 V1–V9）。
+  - 领域与 API：`domain/annotation.ts`（复用指南 v1.2 标签/关系规则、要素草稿/提交校验、关系校验、原序/规范化表达式、级联/传递依赖、载荷）；`domain/adjudication.ts`（状态恢复、切割边界选择/手动拆分合并、要素选项/标签修改、关系差异采用/移除/恢复基底/手动增删、整份采纳、校验与草稿载荷）；`api/annotations.ts` 补 element/relation 真实接口；`api/adjudications.ts` 新增 9 个裁定/批注接口包装。
+  - 页面与组件：`ElementWorkbenchView.vue`（008：四态、过滤、TeachingTagPicker 标签联动、撤销重做、5s 防抖草稿/提交、409/422 处理）；`RelationWorkbenchView.vue`（009：只读要素、操作数篮顺序/嵌套、原序+规范化、级联删除确认、撤销重做、草稿/提交、图示接入）；`AdjudicationWorkbenchView.vue` + `AdjudicationComparePanel.vue`（010/011：待裁定查看/并排对比/差异高亮/一致率门槛/开始/逐项拼装/整份采纳/保存草稿/确认/全部打回与多目标批注/取消/专家移交/专家视图/已确认结果与来源映射）；`AdjudicationCommentsView.vue`（被打回标注员批注列表与要素/关系目标 Pn/表达式映射）；`ArgumentDiagram.vue` + `domain/diagram.ts`（013：AntV X6 2.19.2 渲染、命题矩形/关系圆符号/嵌套/有向与无向边/I 同框“/”、保存布局优先与确定性初始布局、缩放/平移/选中/只读、toolbar/键盘/文本替代、空态/错误、SVG/PNG/JPG 导出）；样式 `annotation-workbench.css`、`diagram.css`、`adjudication-workbench.css`。
+  - 集成：`MyTasksView.vue` 接通 element/relation/adjudicate/comments 入口（保留暂未开放兜底与 data-stage）；`router/index.ts` 四条新路由；`TaskResultView.vue` 每份文书只读图示 + 图片导出自动渲染当前最终版本（PNG/JPG/SVG）→ 上传 → 创建导出，指南版本 `v` 前缀去重；`main.ts` 引入样式。
+  - 文档：Spec 008–016 验收记录/状态更新为已验收（2027-01-02）并记录未执行项/已知限制；`specs/README.md` 状态表与契约 0.9.0 说明、阶段 3 最终验收段落；`README.md` 当前范围；本计划。
+- 验证：
+  - 后端 `mvn test`：**220 tests，0 failures，0 errors**（JDK 25 + `-Djdk.attach.allowAttachSelf=true -Dnet.bytebuddy.experimental=true`）。
+  - 前端 `pnpm test`：**33 files / 272 tests 通过**（含新增 `domain/annotation.spec.ts` 6、`domain/adjudication.spec.ts` 19、`domain/diagram.spec.ts` 34、`ArgumentDiagram.spec.ts` 15、`ElementWorkbenchView.spec.ts` 22、`RelationWorkbenchView.spec.ts` 28、`AdjudicationComparePanel.spec.ts` 4、`AdjudicationWorkbenchView.spec.ts` 17、`AdjudicationCommentsView.spec.ts` 4、`TaskResultView.spec.ts` 10 等）；`pnpm typecheck` exit 0；`pnpm build`（mock）exit 0；`VITE_AUTH_ADAPTER=api` 构建 exit 0。
+  - 真实链路（`.spike` 独立临时 MySQL 8.0.46 3307 + 后端 8080 + API 模式前端 5173 + 无头 Edge 1440/1280；Flyway V1–V9 成功）：真实 HTTP 夹具（5 用户、v1.2 指南、含专家任务、两份切割提交 F1 85.7%）→ 浏览器裁定者切割裁定待裁定对比/开始/包含差异边界/保存/确认（生成 3 统一要素）→ ann1 要素工作台标注 3 要素/保存/提交 → ann2 HTTP 差异标签 → 裁定者开始并附 P2 批注打回 → ann1 在“我的任务”查看批注页并重提 → 取消裁定/双方重提 → 移交任务专家 → 专家在“我的任务”进入、选 GM-O、保存、确认 → 关系工作台 ann1 建 `J(P1, P2)` + `S(J(P1, P2), P3)`，图示真实渲染 5 节点 4 边，保存/提交 → ann2 HTTP 仅 J → 关系裁定采用差异关系、图示同步、保存/确认 → 任务完成 → 结果页最终图示与 8 项来源映射 → 自动渲染导出：SVG 5,177B（`<svg wid…`）、PNG 11,775B（PNG 签名）、JPG 3,716B（JPEG 签名）、XLSX 7,109B（Office ZIP）、JSON 4,148B（含 taskId/taskName）全部下载校验；1280 结果页无横向溢出；`STAGE3A-E2E-OK` / `STAGE3A-EXPORT-EXTRA-OK`。证据：`.spike/stage3a-e2e.log`、`.spike/stage3a-export-extra.log`、`.spike/stage3a-shots/`（ignored，不提交）。
+  - 截图走查：切割待裁定/裁定中/已确认、要素工作台、要素待裁定/已打回、批注页、移交面板/已移交、专家裁定/已确认、关系工作台（空/图示/已提交）、关系裁定图示/已确认、结果页/图示/导出/1280；视觉与布局与现有设计系统一致。
+- 遗留 / 下一步：
+  - 未执行：完整键盘/读屏人工走查；真实浏览器鼠标拖拽节点后的布局持久化回归；要素/关系裁定阶段手动标签/关系新增删除与整份采纳按钮的真实浏览器操作；专家打回分支；多文书 ZIP 真实浏览器；013 对齐参考线与画布级撤销/重做未实现（X6 核心包无相关插件、未加依赖）；前端使用指南 v1.2 全量目录，接口未返回任务指南标签子集（子集指南下超范围标签由服务端 422 拒绝）；裁定工作台无本地草稿缓存（未保存修改退出会丢失，有状态提示）。
+  - C 的 014/015 测试尚未接入 B 的 `testdata/annotation/shared-rules.json`；A 复核了 C 的实现/契约/日志并重跑合并后自动化门禁，但本轮未独立复跑教学真实 MySQL/浏览器链路（已在 014–016 验收记录注明）。
+  - 契约 0.9.0 向后兼容补充字段与 `GET /tasks/{taskId}/exports`、单记录裁定/客户端 result+服务端来源推导/F1 口径待团队评审确认；PR #24 待评审/合并；B 另有开放 PR #23 待团队处理。
+  - 临时 MySQL/preview/后端/Edge 已停止；测试证据与截图保留在 ignored `.spike`。

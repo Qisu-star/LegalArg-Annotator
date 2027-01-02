@@ -1,5 +1,7 @@
 package com.legalarg.annotator.modules.adjudication.dto;
 
+import com.legalarg.annotator.common.annotation.StageElement;
+import com.legalarg.annotator.modules.annotation.dto.WorkbenchDocument;
 import java.util.List;
 
 /**
@@ -9,8 +11,10 @@ import java.util.List;
 public record AdjudicationPendingView(
         String taskId,
         String docId,
+        WorkbenchDocument document,
         String stage,
         String stageStatus,
+        List<StageElement> elements,
         String activeAdjudicationId,
         String defaultBaseVersionId,
         List<AdjudicationSubmissionView> submissions,

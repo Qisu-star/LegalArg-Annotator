@@ -70,6 +70,32 @@ function handleAction(task: MyTaskItem, action: MyTaskAction) {
     void router.push({ name: 'cutting-workbench', params: { taskId: task.id, docId: action.docId } })
     return
   }
+  if (action.key === 'annotate' && action.stage === 'element' && action.docId) {
+    void router.push({ name: 'element-workbench', params: { taskId: task.id, docId: action.docId } })
+    return
+  }
+  if (action.key === 'annotate' && action.stage === 'relation' && action.docId) {
+    void router.push({ name: 'relation-workbench', params: { taskId: task.id, docId: action.docId } })
+    return
+  }
+  if (action.key === 'adjudicate' && action.stage && action.docId) {
+    void router.push({
+      name: 'adjudication-workbench',
+      params: { taskId: task.id, stage: action.stage, docId: action.docId },
+    })
+    return
+  }
+  if (action.key === 'comments' && action.adjudicationId) {
+    const query: Record<string, string> = {}
+    if (action.stage) query.stage = action.stage
+    if (action.docId) query.docId = action.docId
+    void router.push({
+      name: 'adjudication-comments',
+      params: { taskId: task.id, adjudicationId: action.adjudicationId },
+      query,
+    })
+    return
+  }
   if (action.key === 'result' || action.key === 'export') {
     void router.push({
       name: 'task-result',
@@ -175,6 +201,7 @@ onMounted(loadTasks)
               :disabled="!action.enabled"
               :title="action.enabled ? action.label : (action.reason ?? undefined)"
               :data-action="action.key"
+              :data-stage="action.stage ?? ''"
               @click="handleAction(task, action)"
             >
               {{ action.label }}

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
+import ArgumentDiagram from '@/components/ArgumentDiagram.vue'
 import PageState from '@/components/PageState.vue'
 import { ApiRequestError } from '@/api/errors'
 import {
@@ -16,6 +17,7 @@ import {
   type ExportRecord,
   type TaskResult,
 } from '@/api/results'
+import type { DiagramLayout } from '@/domain/diagram'
 import { useSessionStore } from '@/stores/session'
 
 const props = defineProps<{ taskId: string }>()
@@ -35,6 +37,20 @@ type RelationDisplay = {
 type DocumentDisplay = DocumentResult & {
   sourceByRef: Map<string, SourceMapping>
   relationDisplays: RelationDisplay[]
+  diagramElements: Array<{ key: string; seq: number }>
+  diagramLayout: DiagramLayout | null
+}
+
+interface DiagramExportResult {
+  blob: Blob
+  fileName: string
+  mimeType: string
+}
+
+interface ArgumentDiagramExpose {
+  renderSvg: () => Promise<DiagramExportResult>
+  renderPng: () => Promise<DiagramExportResult>
+  renderJpeg: () => Promise<DiagramExportResult>
 }
 
 const state = ref<PageStateKind>('loading')
@@ -43,14 +59,21 @@ const result = ref<TaskResult | null>(null)
 const exports = ref<ExportRecord[]>([])
 const format = ref<ExportFormat>('XLSX')
 const fileName = ref('')
-const files = ref<File[]>([])
-const fileInput = ref<HTMLInputElement | null>(null)
 const creating = ref(false)
 const exportMessage = ref('')
 const exportError = ref('')
 const downloadingId = ref<string | null>(null)
 let pollTimer: ReturnType<typeof setInterval> | null = null
 let pollBusy = false
+const diagramRefs = new Map<string, ArgumentDiagramExpose>()
+
+function setDiagramRef(docId: string, instance: unknown) {
+  if (instance && typeof instance === 'object') {
+    diagramRefs.set(docId, instance as ArgumentDiagramExpose)
+  } else {
+    diagramRefs.delete(docId)
+  }
+}
 
 const formatOptions: Array<{ value: ExportFormat; label: string }> = [
   { value: 'XLSX', label: 'Excel（.xlsx）' },
@@ -82,6 +105,8 @@ const documentDisplays = computed<DocumentDisplay[]>(() => {
         expression: expressions.get(relation.key) ?? `${relation.kind}(?)`,
         source: sourceByRef.get(`relation:${relation.key}`),
       })),
+      diagramElements: document.elements.map((element) => ({ key: element.key, seq: element.seq })),
+      diagramLayout: (document.layout as DiagramLayout | null) ?? null,
     }
   })
 })
@@ -144,17 +169,16 @@ function statusLabel(status: string): string {
   return status
 }
 
+function guideVersionText(version: string): string {
+  return /^v/i.test(version) ? version : `v${version}`
+}
+
 function isActive(record: ExportRecord): boolean {
   return record.status === 'pending' || record.status === 'running'
 }
 
 function excerpt(fullText: string, start: number, end: number): string {
   return fullText.slice(start, end)
-}
-
-function selectFiles(event: Event) {
-  const target = event.target as HTMLInputElement | null
-  files.value = target?.files ? Array.from(target.files) : []
 }
 
 function newRequestId(): string {
@@ -202,6 +226,7 @@ async function load() {
   exportMessage.value = ''
   result.value = null
   exports.value = []
+  diagramRefs.clear()
   try {
     const [resultData, exportData] = await Promise.all([
       getTaskResult(props.taskId, session.accessToken),
@@ -233,19 +258,46 @@ async function submitExport() {
     exportError.value = '文件名不能包含路径分隔符、控制字符或 < > : " | ? *'
     return
   }
-  if (isImage.value && files.value.length === 0) {
-    exportError.value = '请选择当前最终版本的图示文件（PNG/JPG/SVG）后再导出'
-    return
-  }
   creating.value = true
   try {
     let diagramUploadId: string | undefined
     const uploadFormat = imageFormat.value
     if (uploadFormat) {
+      if (!result.value || documentDisplays.value.length === 0) {
+        exportError.value = '当前没有可渲染的最终裁定结果。'
+        return
+      }
+      const rendered: File[] = []
+      for (const [index, document] of documentDisplays.value.entries()) {
+        const renderer = diagramRefs.get(document.docId)
+        if (!renderer) {
+          exportError.value = `第 ${index + 1} 份文书的图示尚未渲染完成，请稍后重试。`
+          return
+        }
+        let renderResult: DiagramExportResult
+        try {
+          if (uploadFormat === 'SVG') renderResult = await renderer.renderSvg()
+          else if (uploadFormat === 'PNG') renderResult = await renderer.renderPng()
+          else renderResult = await renderer.renderJpeg()
+        } catch {
+          exportError.value = `第 ${index + 1} 份文书的图示渲染失败，请稍后重试。`
+          return
+        }
+        if (!renderResult?.blob || renderResult.blob.size === 0) {
+          exportError.value = `第 ${index + 1} 份文书的图示渲染结果为空，请稍后重试。`
+          return
+        }
+        const extension = uploadFormat === 'SVG' ? 'svg' : uploadFormat === 'PNG' ? 'png' : 'jpg'
+        rendered.push(
+          new File([renderResult.blob], `argument-diagram-${index + 1}.${extension}`, {
+            type: renderResult.mimeType,
+          }),
+        )
+      }
       const uploaded = await uploadDiagramAssets(
         props.taskId,
         uploadFormat,
-        files.value,
+        rendered,
         session.accessToken,
       )
       diagramUploadId = uploaded.uploadId
@@ -259,8 +311,6 @@ async function submitExport() {
     const created = await createExport(props.taskId, payload, session.accessToken)
     exports.value = await listTaskExports(props.taskId, session.accessToken)
     exportMessage.value = `导出任务已创建：${created.fileName}（${statusLabel(created.status)}）`
-    files.value = []
-    if (fileInput.value) fileInput.value.value = ''
     startPollingIfNeeded()
   } catch (error) {
     exportError.value = error instanceof Error ? error.message : '发起导出失败，请稍后重试'
@@ -331,7 +381,7 @@ onBeforeUnmount(stopPolling)
           <p class="stage-eyebrow">TASK RESULT · 最终裁定已冻结</p>
           <h1 id="task-result-title">{{ result.taskName }} · 最终结果</h1>
           <p>
-            指南：{{ result.guide.name }} v{{ result.guide.version }} · 完成时间：{{ result.completedAt ?? '—' }}
+            指南：{{ result.guide.name }} {{ guideVersionText(result.guide.version) }} · 完成时间：{{ result.completedAt ?? '—' }}
             · 导出后不可再编辑；再次导出不会改变最终裁定数据。
           </p>
         </div>
@@ -429,6 +479,22 @@ onBeforeUnmount(stopPolling)
           </ul>
         </section>
 
+        <section aria-label="论证图示" class="result-diagram">
+          <h3>论证图示</h3>
+          <p class="result-muted">
+            图示由当前最终裁定版本的要素、关系与布局派生，只读展示；拖拽节点不会修改任何数据。
+          </p>
+          <ArgumentDiagram
+            :ref="(el) => setDiagramRef(document.docId, el)"
+            :elements="document.diagramElements"
+            :relations="document.relations"
+            :layout="document.diagramLayout"
+            readonly
+            :height="380"
+            :aria-label="`${document.name} 的论证图示`"
+          />
+        </section>
+
         <details class="result-details">
           <summary>查看全部来源映射（{{ document.sourceMappings.length }} 项）</summary>
           <div class="stage-table-wrap">
@@ -480,17 +546,8 @@ onBeforeUnmount(stopPolling)
             />
           </div>
           <div v-if="isImage" class="result-field result-field-wide">
-            <label for="diagram-files">图示文件（PNG / JPG / SVG）</label>
-            <input
-              id="diagram-files"
-              ref="fileInput"
-              type="file"
-              multiple
-              accept="image/png,image/jpeg,image/svg+xml"
-              @change="selectFiles"
-            />
             <p class="result-hint">
-              上传由 013 图示视图从当前最终裁定版本渲染的单张或该文书全部分图；服务端只校验、暂存并打包，不重绘。
+              将按当前最终裁定版本自动渲染每份文书的论证图示（PNG / JPG / SVG），再上传并创建导出；多份文书由服务端打包为压缩包。导出后不可再编辑。
             </p>
           </div>
           <div class="result-export-actions">
@@ -649,6 +706,18 @@ onBeforeUnmount(stopPolling)
 .result-relation-source {
   color: var(--muted);
   font-size: 12px;
+}
+
+.result-diagram {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding-top: 4px;
+}
+
+.result-diagram h3 {
+  margin: 0;
 }
 
 .result-export-form {

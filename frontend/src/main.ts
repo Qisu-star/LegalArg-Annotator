@@ -7,6 +7,8 @@ import './styles/app.css'
 import './styles/stage1.css'
 import './styles/cutting-workbench.css'
 import './styles/teaching.css'
+import './styles/adjudication-workbench.css'
+import './styles/annotation-workbench.css'
 
 const app = createApp(App)
 app.use(createPinia())

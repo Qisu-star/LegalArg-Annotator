@@ -1599,6 +1599,10 @@ export interface components {
         AdjudicationPending: {
             taskId: string;
             docId: string;
+            /** @description 待裁定文书（名称、全文与裁判理由范围），供裁定者对照原文查看区间与差异 */
+            document: components["schemas"]["WorkbenchDocument"];
+            /** @description 当前阶段所依据的统一要素快照（要素阶段为统一切割单元派生素材、标签可为空；关系阶段为已确认统一要素）；切割阶段为空数组 */
+            elements: components["schemas"]["StageElement"][];
             stage: components["schemas"]["AnnotationStage"];
             stageStatus: components["schemas"]["AnnotationStageStatus"];
             activeAdjudicationId?: string | null;
@@ -1645,6 +1649,11 @@ export interface components {
         AdjudicationTransferRequest: {
             expertId: string;
         };
+        AdjudicationExpert: {
+            id: string;
+            /** @description 任务配置的专家展示名称；未配置专家时 experts 为空数组 */
+            name: string;
+        };
         AdjudicationComment: {
             id: string;
             /** @enum {string} */
@@ -1673,12 +1682,16 @@ export interface components {
             id: string;
             taskId: string;
             docId: string;
+            /** @description 当前裁定文书（名称、全文与裁判理由范围），供裁定工作台展示原文 */
+            document: components["schemas"]["WorkbenchDocument"];
             stage: components["schemas"]["AnnotationStage"];
             status: components["schemas"]["AdjudicationStatus"];
             stageStatus: components["schemas"]["AnnotationStageStatus"];
             baseVersionId: string;
             adjudicatorId: string;
             adjudicatorName: string;
+            /** @description 任务配置的专家列表；未配置时为空，前端据此决定是否显示专家移交入口 */
+            experts: components["schemas"]["AdjudicationExpert"][];
             transferredExpertId?: string | null;
             transferredExpertName?: string | null;
             /** Format: date-time */

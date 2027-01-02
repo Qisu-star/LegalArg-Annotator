@@ -34,28 +34,28 @@
 | 005 | [我的任务与管理员任务管理](./tasks/005-my-tasks-and-task-management.md) | tasks | 已验收（2026-12-31） |
 | 006 | [标注草稿、提交与重复提交（三阶段通用）](./annotation/006-annotation-draft-and-submission.md) | annotation | 已验收（2026-12-31） |
 | 007 | [切割工作台](./annotation/007-cutting-workbench.md) | annotation | 已验收（2026-12-31） |
-| 008 | [要素（命题）标注工作台](./annotation/008-element-workbench.md) | annotation | 草案 |
-| 009 | [关系标注工作台](./annotation/009-relation-workbench.md) | annotation | 草案 |
-| 010 | [拼装裁定与确认采纳](./adjudication/010-adjudication-assembly-and-confirm.md) | adjudication | 草案 |
-| 011 | [打回批注、取消裁定与专家移交](./adjudication/011-adjudication-reject-and-expert.md) | adjudication | 草案 |
-| 012 | [任务结果查看与导出](./export/012-result-view-and-export.md) | export | 草案 |
-| 013 | [论证图示的派生、渲染与布局](./diagram/013-argument-diagram.md) | diagram | 草案 |
-| 014 | [教师发布与管理作业](./teaching/014-homework-publishing.md) | teaching | 草案 |
-| 015 | [学生做作业与结果对比](./teaching/015-student-homework.md) | teaching | 草案 |
-| 016 | [作业统计（提交人数与正确率）](./teaching/016-homework-statistics.md) | teaching | 草案 |
+| 008 | [要素（命题）标注工作台](./annotation/008-element-workbench.md) | annotation | 已验收（2027-01-02） |
+| 009 | [关系标注工作台](./annotation/009-relation-workbench.md) | annotation | 已验收（2027-01-02） |
+| 010 | [拼装裁定与确认采纳](./adjudication/010-adjudication-assembly-and-confirm.md) | adjudication | 已验收（2027-01-02） |
+| 011 | [打回批注、取消裁定与专家移交](./adjudication/011-adjudication-reject-and-expert.md) | adjudication | 已验收（2027-01-02） |
+| 012 | [任务结果查看与导出](./export/012-result-view-and-export.md) | export | 已验收（2027-01-02） |
+| 013 | [论证图示的派生、渲染与布局](./diagram/013-argument-diagram.md) | diagram | 已验收（2027-01-02） |
+| 014 | [教师发布与管理作业](./teaching/014-homework-publishing.md) | teaching | 已验收（2027-01-02） |
+| 015 | [学生做作业与结果对比](./teaching/015-student-homework.md) | teaching | 已验收（2027-01-02） |
+| 016 | [作业统计（提交人数与正确率）](./teaching/016-homework-statistics.md) | teaching | 已验收（2027-01-02） |
 | 017 | [工作台通用交互与质量约束](./quality/017-workbench-interaction-and-quality.md) | quality | 草案 |
 
 ## 编号、状态与基线
 
 - `template/` 下的 `001–003` 仅作编写示例，与项目 Spec 编号无关、不占用项目编号。本项目 Spec 从 **001** 起独立按三位递增编号，编号不复用；同一编号在文件名与标题中保持一致。
-- 本批 Spec 均为**草案**，尚待项目组确认；实现前将状态推进为“已确认”，实现并取得全部证据后推进为“已验收”。
+- 本批 Spec 初始均为**草案**，按“确认 → 实现 → 验收”推进；截至 2027-01-02，001–016 已由团队/A 终验标记为“已验收”（各自验收记录列明已执行与未执行项），017 仍为草案（跨模块质量约束，随后续质量补强单独收口）。
 - 本批覆盖**需求 v1.1 的 P0 行为**；P0 是本期验收基线。
 - **P1** 属需求 §8.2 的可裁剪项，本批 Spec 在相关 `非目标` 中列出，待 P0 稳定后按模板更新或补写后再实现；**P2 与 §5.12 二期扩展**（AI 辅助、批量创建等）未纳入本批 Spec。
 - 核心流程的跨功能规则（如阶段按文书独立推进、版本只追加、最终数据以关系裁定版本为准、任务不删除、导出只给任务参与者）在各 Spec 的业务规则中落到具体可观察行为；全局数据与安全约定以设计文档第 4、6 章和需求 v1.1 §6、§7 为准。
 
 ## Contract 约定
 
-- **HTTP 基地址统一为 `/api`**；本目录 Spec 的 `Contract 影响` 中列出的路径为相对业务路径（如 `POST /tasks` 对应请求 `/api/tasks`），与设计文档附录 A 保持一致。`contracts/openapi.yaml` 已建立；当前 0.8.0 包含健康检查、001–012 与 014–016 已落地接口（001–007 认证/用户/指南/任务/标注切割、004 的 `GET /users/assignable`、008/009 按 stage 的 oneOf、010/011 裁定与批注、012 结果/导出/图示上传、`MyTaskAction.adjudicationId` 与 014–016 教学接口）；`MyTaskAction` 另含可选的 `stage`/`docId` 供 006–011 工作台定位（兼容构造保留）。A 的 008–011 工作台与 013 图示 UI 尚未合入，其页面联调完成后再冻结最终 UI 验收。其余 Spec 的实现应与其**同批更新**，字段、Schema 与错误体以 OpenAPI 为权威。
+- **HTTP 基地址统一为 `/api`**；本目录 Spec 的 `Contract 影响` 中列出的路径为相对业务路径（如 `POST /tasks` 对应请求 `/api/tasks`），与设计文档附录 A 保持一致。`contracts/openapi.yaml` 已建立；当前 **0.9.0** 包含健康检查、001–012 与 014–016 已落地接口（001–007 认证/用户/指南/任务/标注切割、004 的 `GET /users/assignable`、008/009 按 stage 的 oneOf、010/011 裁定与批注、012 结果/导出/图示上传与参与者导出记录列表 `GET /tasks/{taskId}/exports`、`MyTaskAction.adjudicationId` 与 014–016 教学接口）；0.9.0 由 A 验收补充 `AdjudicationPending`/`AdjudicationDetail` 的 `document`、`elements` 与 `AdjudicationDetail.experts` 字段（向后兼容，已同步生成前端类型）。A 的 008–011 工作台、013 图示 UI 与 012 自动图示导出已合入并通过真实链路验收。其余 Spec 的实现应与其**同批更新**，字段、Schema 与错误体以 OpenAPI 为权威。
 - 若后续 Spec 与设计文档附录 A 的路径或语义不一致，先在 Contract 评审中确认，再同步修订设计文档；不得以某一方当前代码为默认答案。
 - 认证：需要登录的接口在未认证时返回 `401`；已认证但无权限返回 `403`；资源不存在返回 `404`；状态冲突/并发冲突返回 `409`；输入或业务校验失败返回 `422`。错误体统一为 `{ "code": "...", "message": "...", "details": ... }`（`details` 可为空）。
 - 列表响应统一为 `{ items, total, page, pageSize }`（除非单个 Spec 另有说明）；空结果返回 `200` 和空 `items`，不返回 `404` 或 `500`。
@@ -99,7 +99,7 @@
 
 ## 验收命令约定
 
-仓库已初始化并进入阶段 1 实现；以以下命令作为验证基线，如后续增加统一根门禁脚本，以其为准并更新各 Spec 的验收记录：
+仓库已进入阶段 3 验收收尾；以以下命令作为验证基线，如后续增加统一根门禁脚本，以其为准并更新各 Spec 的验收记录：
 
 - 后端：`mvn test`（以及按需 `mvn verify` / `mvn -Dtest=... test`）；
 - 前端：`pnpm test`、`pnpm build`（以及类型检查 / lint 脚本）；
@@ -118,6 +118,8 @@
 阶段 3 C 侧教学实现与页面接线（2027-01-02，待评审/验收）：按 014–016 草案新增契约 0.7.0（6 个教学 operation 与 Schema）、Flyway V6（`homework`/`submission`）与教学后端（发布/列表/详情/一次提交判分/结果/聚合统计）；前端 6 个页面从 mock 切换真实 API，发布页接入指南、文书导入与裁判理由提取/范围校对，关系规范化对齐 009 BR-04/015 BR-07；公共规则暂置 `common/annotation` 供 B 的 008/009 复核复用。门禁：后端 `mvn test` 180 tests、前端 `pnpm test` 22 files / 108 tests、`pnpm build` 通过；真实临时 MySQL（Flyway V1–V6）+ API 模式前端 + 无头 Edge：API 联调 43 项、命题浏览器 E2E 23/23、关系 E2E 9/9 通过，1440/1280 无横向溢出。未执行完整键盘/读屏人工走查；014–016 Spec 状态仍为草案，待团队评审确认。详见 `plans/2027-01-01-stage3-teaching-c.md`。
 
 阶段 3 B 侧标注、裁定与导出（2027-01-02，待 A UI 联调与团队评审）：实现 008/009 要素与关系后端、010 拼装裁定与确认、011 打回/取消/专家移交、012 结果/异步导出与图示上传，并补齐 005 的批注/专家/结果入口与管理员导出摘要；契约 0.8.0、Flyway V7–V9、012 结果页 `TaskResultView`。复用 C 的标签/关系共享规则并新增 `testdata/annotation/shared-rules.json` 跨语言向量（B 后端 4 项、前端 2 项测试消费，C 的 014/015 测试待接入）。门禁：后端 `mvn test` 220 tests、前端 `pnpm test` 24 files / 118 tests、`pnpm build` 通过；真实 MySQL 8（Flyway V1–V9）+ HTTP 核心 59 项、边界 35 项、两文书 30 项、并发 26 项、校验/负向 33 项、格式/清理 26 项及跨任务/失败恢复 15 项断言通过（显式基底、008/009 非法提交 422、012 上传异常矩阵、JPG/SVG/多图 ZIP、匿名与过期上传、跨任务上传、失败 worker 与重试；并发 start/confirm、reject/confirm、cancel/confirm、transfer/confirm；期间修复 MyBatis 会话级缓存导致锁后读旧状态、过期上传清理随失败请求回滚的问题；第一份完成后 result 仍 409，全部完成后任务 completed，结果与 JSON 导出含两份文书）。A 的 008–011 工作台与 013 图示 UI 尚未合入，008–012 Spec 仍为草案；PR #22 已合并（merge commit `f824c56`），追加清理修复 PR #23（<https://github.com/Qisu-star/LegalArg-Annotator/pull/22>、<https://github.com/Qisu-star/LegalArg-Annotator/pull/23>）；详见 `plans/2027-01-02-stage3-b-annotation-adjudication-export.md` 与 B 阶段 3 日志。
+
+阶段 3 A 侧补齐与最终验收（2027-01-02，Spec 008–016 标记已验收）：按阶段 3 出口补齐 A 侧全部缺口——008 要素工作台、009 关系工作台、010/011 裁定工作台（待裁定对比/差异高亮/开始/逐项拼装/整份采纳/保存草稿/确认/全部打回与批注/取消/专家移交/专家裁定权）、011 批注查看页、013 论证图示（`domain/diagram.ts` + X6 `ArgumentDiagram.vue`，含符号/嵌套/有向与无向边/I 同框“/”、布局保存与只读/键盘/文本替代/空态/SVG·PNG·JPG 导出）并接入 009/010/012；012 结果页新增每份文书只读图示与“自动渲染当前最终版本 → 上传 → 创建导出”流程；MyTasks 接通 element/relation/adjudicate/comments 入口；契约升至 0.9.0（补充裁定响应 `document`/`elements`/`experts` 并重新生成前端类型），后端 DTO/服务/控制器测试同步。门禁：后端 `mvn test` **220 tests，0 failures，0 errors**；前端 `pnpm test` **33 files / 272 tests 通过**；`pnpm typecheck`、`pnpm build` 通过。真实链路（`.spike` 独立临时 MySQL 8.0.46 3307 + 后端 8080 + API 模式前端 5173 + 无头 Edge，Flyway V1–V9）：裁定者切割裁定确认（F1 85.7%、差异边界选择、来源映射）；ann1 在要素工作台标注/保存草稿/提交；要素裁定打回并附 P2 批注 → ann1 从“我的任务”查看批注并重提 → 取消裁定 → 重提 → 移交专家 → 专家在“我的任务”进入并确认；ann1 在关系工作台建立 J(P1,P2) 与嵌套 S(J(P1,P2),P3) 并提交，图示真实渲染 5 节点 4 边；adj 在关系裁定采用差异关系、确认后任务完成；结果页渲染最终图示并自动渲染导出 SVG（5,177B）/PNG（11,775B，PNG 签名）/JPG（3,716B，JPEG 签名）/XLSX（7,109B，Office ZIP）/JSON（4,148B）全部下载校验成功；1440/1280 关键页面无横向溢出。已知限制与未执行项（完整键盘/读屏人工走查、真实浏览器节点拖拽布局持久化、要素/关系裁定中手动标签/关系编辑与整份采纳的真实浏览器操作、专家打回分支、多文书 ZIP 真实浏览器、C 的 014/015 测试尚未消费共享向量、A 未独立复跑教学真实链路等）均已记入各 Spec 验收记录；详见 `plans/2027-01-02-stage3-a-acceptance-workbenches-diagram.md` 与 A 阶段 3 终验日志。
 
 ## 变更管理
 

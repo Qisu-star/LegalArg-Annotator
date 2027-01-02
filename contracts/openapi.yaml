@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: LegalArg-Annotator API
-  version: 0.8.0
+  version: 0.9.0
   description: |
     LegalArg-Annotator 的 HTTP 契约。包含 Spec 001–005 的认证、用户/指南、任务创建与
     任务列表接口，006–009 的切割/要素/关系标注工作台，010/011 的裁定、打回、取消与
@@ -3358,7 +3358,7 @@ components:
             type: string
     AdjudicationPending:
       type: object
-      required: [taskId, docId, stage, stageStatus, submissions, consistency, cuttingBoundaryDiffs, elementDiffs, relationDiffs]
+      required: [taskId, docId, document, stage, stageStatus, elements, submissions, consistency, cuttingBoundaryDiffs, elementDiffs, relationDiffs]
       properties:
         taskId:
           type: string
@@ -3366,6 +3366,14 @@ components:
         docId:
           type: string
           pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        document:
+          $ref: '#/components/schemas/WorkbenchDocument'
+          description: 待裁定文书（名称、全文与裁判理由范围），供裁定者对照原文查看区间与差异
+        elements:
+          type: array
+          items:
+            $ref: '#/components/schemas/StageElement'
+          description: 当前阶段所依据的统一要素快照（要素阶段为统一切割单元派生素材、标签可为空；关系阶段为已确认统一要素）；切割阶段为空数组
         stage:
           $ref: '#/components/schemas/AnnotationStage'
         stageStatus:
@@ -3477,6 +3485,16 @@ components:
         expertId:
           type: string
           pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+    AdjudicationExpert:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        name:
+          type: string
+          description: 任务配置的专家展示名称；未配置专家时 experts 为空数组
     AdjudicationComment:
       type: object
       required: [id, targetType, targetRef, text, authorId, authorName, createdAt]
@@ -3534,7 +3552,7 @@ components:
           nullable: true
     AdjudicationDetail:
       type: object
-      required: [id, taskId, docId, stage, status, stageStatus, baseVersionId, adjudicatorId, adjudicatorName, submissions, consistency, cuttingBoundaryDiffs, elementDiffs, relationDiffs, sourceMappings]
+      required: [id, taskId, docId, document, stage, status, stageStatus, baseVersionId, adjudicatorId, adjudicatorName, experts, submissions, consistency, cuttingBoundaryDiffs, elementDiffs, relationDiffs, sourceMappings]
       properties:
         id:
           type: string
@@ -3545,6 +3563,9 @@ components:
         docId:
           type: string
           pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        document:
+          $ref: '#/components/schemas/WorkbenchDocument'
+          description: 当前裁定文书（名称、全文与裁判理由范围），供裁定工作台展示原文
         stage:
           $ref: '#/components/schemas/AnnotationStage'
         status:
@@ -3559,6 +3580,11 @@ components:
           pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
         adjudicatorName:
           type: string
+        experts:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdjudicationExpert'
+          description: 任务配置的专家列表；未配置时为空，前端据此决定是否显示专家移交入口
         transferredExpertId:
           type: string
           nullable: true

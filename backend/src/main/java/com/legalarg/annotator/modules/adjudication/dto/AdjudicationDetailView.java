@@ -2,6 +2,7 @@ package com.legalarg.annotator.modules.adjudication.dto;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.legalarg.annotator.common.annotation.StageSnapshot;
+import com.legalarg.annotator.modules.annotation.dto.WorkbenchDocument;
 import java.util.List;
 
 /**
@@ -11,12 +12,14 @@ public record AdjudicationDetailView(
         String id,
         String taskId,
         String docId,
+        WorkbenchDocument document,
         String stage,
         String status,
         String stageStatus,
         String baseVersionId,
         String adjudicatorId,
         String adjudicatorName,
+        List<AdjudicationExpertView> experts,
         String transferredExpertId,
         String transferredExpertName,
         String transferredAt,

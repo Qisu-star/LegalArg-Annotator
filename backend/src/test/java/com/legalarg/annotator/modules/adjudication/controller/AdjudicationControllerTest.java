@@ -64,7 +64,9 @@ class AdjudicationControllerTest {
     void pendingUsesQueryParameters() throws Exception {
         when(adjudicationService.pending("T1", "D1", "cutting", ADJUDICATOR))
                 .thenReturn(new AdjudicationPendingView(
-                        "T1", "D1", "cutting", "pending_adjudication", null, "B1",
+                        "T1", "D1", new com.legalarg.annotator.modules.annotation.dto.WorkbenchDocument(
+                                "D1", "文书一", "甲乙丙丁", 0, 4),
+                        "cutting", "pending_adjudication", List.of(), null, "B1",
                         List.of(), null, List.of(), List.of(), List.of()));
 
         mockMvc.perform(get("/adjudications/pending")
@@ -75,7 +77,9 @@ class AdjudicationControllerTest {
                 .andExpect(jsonPath("$.taskId").value("T1"))
                 .andExpect(jsonPath("$.stage").value("cutting"))
                 .andExpect(jsonPath("$.stageStatus").value("pending_adjudication"))
-                .andExpect(jsonPath("$.defaultBaseVersionId").value("B1"));
+                .andExpect(jsonPath("$.defaultBaseVersionId").value("B1"))
+                .andExpect(jsonPath("$.document.fullText").value("甲乙丙丁"))
+                .andExpect(jsonPath("$.document.reasoningEnd").value(4));
     }
 
     @Test
@@ -188,8 +192,12 @@ class AdjudicationControllerTest {
 
     private static AdjudicationDetailView emptyDetail() {
         return new AdjudicationDetailView(
-                "A1", "T1", "D1", "element", "draft", "adjudicating",
-                "B1", "U1", "裁定者", null, null, null, "2027-01-02T10:00:00",
+                "A1", "T1", "D1", new com.legalarg.annotator.modules.annotation.dto.WorkbenchDocument(
+                        "D1", "文书一", "甲乙丙丁", 0, 4),
+                "element", "draft", "adjudicating",
+                "B1", "U1", "裁定者",
+                List.of(new com.legalarg.annotator.modules.adjudication.dto.AdjudicationExpertView("E1", "专家")),
+                null, null, null, "2027-01-02T10:00:00",
                 null, null, List.of(), null, List.of(), List.of(), List.of(),
                 null, null, null, null, List.of());
     }
