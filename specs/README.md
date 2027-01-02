@@ -115,6 +115,8 @@
 
 阶段 3 A 侧模板（2026-12-31，mock 先行）：按 014–016 草案交付教学 UI 模板与共享组件（教师/学生作业列表、发布作业、教师参考答案详情、学生做作业、结果对比、作业统计），使用合成数据且不修改契约/后端/迁移；014–016 Spec 仍为草案，C 后续用真实教学 API 接入。前端 `pnpm test` 22 files / 104 tests 通过、`pnpm build` exit 0；Mock 模式 1440/1280 浏览器走查无横向溢出。008–012 及 013 图示尚未开始，等待 B 的接口/领域准备冻结与团队确认；详见 `plans/2026-12-31-stage3-teaching-ui-templates.md`。
 
+阶段 3 C 侧教学实现与页面接线（2027-01-02，待评审/验收）：按 014–016 草案新增契约 0.7.0（6 个教学 operation 与 Schema）、Flyway V6（`homework`/`submission`）与教学后端（发布/列表/详情/一次提交判分/结果/聚合统计）；前端 6 个页面从 mock 切换真实 API，发布页接入指南、文书导入与裁判理由提取/范围校对，关系规范化对齐 009 BR-04/015 BR-07；公共规则暂置 `common/annotation` 供 B 的 008/009 复核复用。门禁：后端 `mvn test` 180 tests、前端 `pnpm test` 22 files / 108 tests、`pnpm build` 通过；真实临时 MySQL（Flyway V1–V6）+ API 模式前端 + 无头 Edge：API 联调 43 项、命题浏览器 E2E 23/23、关系 E2E 9/9 通过，1440/1280 无横向溢出。未执行完整键盘/读屏人工走查；014–016 Spec 状态仍为草案，待团队评审确认。详见 `plans/2027-01-01-stage3-teaching-c.md`。
+
 ## 变更管理
 
 - 需求或行为发生变化时，先修订需求文档并记录变更；若影响 HTTP 契约，先更新 Spec 与 `contracts/openapi.yaml`，再实现。

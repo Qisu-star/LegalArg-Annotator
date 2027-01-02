@@ -4,13 +4,13 @@ import { RouterLink } from 'vue-router'
 import ElementAnswerEditor from '@/components/ElementAnswerEditor.vue'
 import PageState from '@/components/PageState.vue'
 import RelationAnswerEditor from '@/components/RelationAnswerEditor.vue'
+import { loadHomeworkDetail } from '@/api/teaching'
 import {
   buildPrecutSegments,
   teachingRoleOf,
   type HomeworkDetail,
   type HomeworkType,
 } from '@/domain/teaching'
-import { loadHomeworkDetail } from '@/mocks/teaching'
 import { useSessionStore } from '@/stores/session'
 
 const props = defineProps<{ homeworkId: string }>()
@@ -39,7 +39,7 @@ async function load() {
   state.value = 'loading'
   errorMessage.value = ''
   try {
-    detail.value = await loadHomeworkDetail(props.homeworkId, 'teacher')
+    detail.value = await loadHomeworkDetail(props.homeworkId, 'teacher', session.accessToken)
     state.value = 'ready'
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : '无法加载作业与参考答案'

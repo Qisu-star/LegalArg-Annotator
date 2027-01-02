@@ -1,11 +1,11 @@
 openapi: 3.0.3
 info:
   title: LegalArg-Annotator API
-  version: 0.6.0
+  version: 0.7.0
   description: |
     LegalArg-Annotator 的 HTTP 契约。当前包含健康检查、Spec 001–005 的认证、用户/指南、
     任务创建与任务列表接口、006/007 的切割草稿与提交接口，以及 012 图示上传接口；
-    后续接口继续按 Spec 增补。
+    014–016 教学作业发布、学生作答/结果与统计接口；后续接口继续按 Spec 增补。
 servers:
   - url: /api
     description: 本地开发反向代理 / 后端上下文路径
@@ -26,6 +26,8 @@ tags:
     description: 标注任务创建与管理
   - name: annotations
     description: 标注草稿、提交与阶段锁定
+  - name: teaching
+    description: 教学作业发布、学生作答/结果与作业统计（014–016）
 paths:
   /health:
     get:
@@ -922,6 +924,295 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+  /homework:
+    get:
+      tags: [teaching]
+      operationId: listHomework
+      summary: 作业列表（按教学角色裁剪）
+      description: |
+        教师（具有 teacher 权限位）返回本人发布的作业，每项含提交人数；
+        学生（具有 student 权限位）返回全部已发布作业，每项含本人提交状态与本人得分。
+        同时具备教师与学生权限位时按教师处理（与前端 teachingRoleOf 一致）。
+        普通用户、无教师/学生权限位者与系统管理员返回 403。列表不分页，按发布时间倒序。
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 作业列表（无作业时为空数组）
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/HomeworkSummary'
+        '401':
+          description: 未认证（UNAUTHENTICATED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 无教学权限位或系统管理员（FORBIDDEN）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+    post:
+      tags: [teaching]
+      operationId: publishHomework
+      summary: 发布作业（教师）
+      description: |
+        仅具有 teacher 权限位的普通用户可发布；发布是原子操作，成功后立即对学生可见，
+        失败不产生学生可见记录。本批不提供草稿、修改、删除、复用接口。
+        文书须有全文与裁判理由范围，预切边界由服务端按一级边界规则派生并固定；
+        参考答案要素区间须在裁判理由范围内且首尾对齐预切边界（连续片段）、互不重叠。
+        GM/SM 必须带对应二级子类型；标签须符合指南标签体系。关系作业必须给出非空要素集合，
+        关系只能引用该集合要素或此前已建立的关系，关系类型/元数/方向/去重遵循 009。
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HomeworkPublishRequest'
+      responses:
+        '201':
+          description: 发布成功；返回教师视角作业详情（含参考答案与预切边界）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HomeworkDetail'
+        '401':
+          description: 未认证（UNAUTHENTICATED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 无教师权限位或系统管理员（FORBIDDEN）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: 指南不存在（NOT_FOUND）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: 字段/文书/答案不合法或答案不完整（VALIDATION_FAILED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /homework/{id}:
+    get:
+      tags: [teaching]
+      operationId: getHomework
+      summary: 作业详情（按角色裁剪）
+      description: |
+        教师返回本人发布的作业与参考答案；访问他人或不存在的作业返回 404（不泄露存在性）。
+        学生返回已发布作业的题目、文书、指南与预切边界；关系作业返回只读要素集合；
+        提交前与提交后均不返回参考答案（参考答案仅在 015 结果接口、成功提交后返回），
+        submitted 表示本人是否已提交。管理员与无教学权限位者返回 403。
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+          description: 作业 ULID
+      responses:
+        '200':
+          description: 作业详情（按角色裁剪后的字段）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HomeworkDetail'
+        '401':
+          description: 未认证（UNAUTHENTICATED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 无教学权限位或系统管理员（FORBIDDEN）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: 作业不存在或教师访问非本人作业（NOT_FOUND）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /homework/{id}/submissions:
+    post:
+      tags: [teaching]
+      operationId: submitHomework
+      summary: 学生提交作业（每份作业仅一次）
+      description: |
+        仅具有 student 权限位的普通用户可提交。requestId 必填（1–128 字符）。
+        同一学生对同一作业仅可成功提交一次；首次成功后不可修改、再次提交或撤回。
+        同一学生、同一作业在首次成功后 5 分钟内以相同 requestId 重放返回首次成功结果（200）；
+        其他重复/并发重复返回 409 ALREADY_SUBMITTED。校验失败返回 422 且不产生提交记录。
+        命题作业仅提交要素（relations 必须为空）；关系作业 elements 可为空数组（服务端使用教师固定集合）
+        或必须与教师固定集合一致，
+        仅提交关系，关系规则遵循 009。提交成功后持久化首次作答与正确率（4 位小数 HALF_UP）。
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+          description: 作业 ULID
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HomeworkSubmissionRequest'
+      responses:
+        '200':
+          description: 首次提交成功或相同 requestId 重放（返回首次结果）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HomeworkResult'
+        '401':
+          description: 未认证（UNAUTHENTICATED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 无学生权限位或系统管理员（FORBIDDEN）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: 作业不存在（NOT_FOUND）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: 已提交（ALREADY_SUBMITTED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: requestId 或作答不合法（VALIDATION_FAILED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /homework/{id}/result:
+    get:
+      tags: [teaching]
+      operationId: getHomeworkResult
+      summary: 学生本人作业结果（含参考答案）
+      description: |
+        仅具有 student 权限位且已成功提交该作业的学生本人可查看；返回参考答案、本人作答、
+        正确率与首次提交时间。其他学生/角色不可查看（403/404）。未提交时返回 409 NOT_SUBMITTED，
+        响应不包含参考答案；作业不存在返回 404。
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+          description: 作业 ULID
+      responses:
+        '200':
+          description: 本人结果（不可修改）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HomeworkResult'
+        '401':
+          description: 未认证（UNAUTHENTICATED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 无学生权限位或系统管理员（FORBIDDEN）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: 作业不存在（NOT_FOUND）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: 尚未提交该作业（NOT_SUBMITTED），不含参考答案
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /homework/{id}/stats:
+    get:
+      tags: [teaching]
+      operationId: getHomeworkStats
+      summary: 作业统计（仅作业所属教师）
+      description: |
+        仅具有 teacher 权限位且为该作业发布者的用户可访问。返回作业标识、名称、类型、
+        成功提交的去重学生人数与所有成功提交个人正确率的算术平均值（4 位小数 HALF_UP）；
+        无提交时 submittedCount=0、averageScore=null。不返回学生身份、原始作答等任何明细。
+        非教师/管理员 403；不存在或非本人作业 404（不泄露存在性）。
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+          description: 作业 ULID
+      responses:
+        '200':
+          description: 聚合统计
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HomeworkStats'
+        '401':
+          description: 未认证（UNAUTHENTICATED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 无教师权限位或系统管理员（FORBIDDEN）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: 作业不存在或非本人作业（NOT_FOUND）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
 components:
   securitySchemes:
     bearerAuth:
@@ -1719,4 +2010,259 @@ components:
         submittedAt:
           type: string
           format: date-time
-
+    HomeworkType:
+      type: string
+      enum: [element, relation]
+      description: 作业类型：element 命题标注作业；relation 关系标注作业
+    HomeworkStatus:
+      type: string
+      enum: [published]
+      description: 作业状态；本批只存在已发布作业，无草稿/修改
+    HomeworkGuide:
+      type: object
+      required: [id, name, version]
+      properties:
+        id:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        name:
+          type: string
+        version:
+          type: string
+    TeachingDocumentInput:
+      type: object
+      required: [name, fullText, reasoningStart, reasoningEnd]
+      additionalProperties: false
+      description: 发布作业时提交的文书与裁判理由范围；预切边界由服务端派生，不接受客户端指定。
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        fullText:
+          type: string
+          minLength: 1
+        reasoningStart:
+          type: integer
+          minimum: 0
+        reasoningEnd:
+          type: integer
+          minimum: 1
+    TeachingDocument:
+      type: object
+      required: [name, fullText, reasoningStart, reasoningEnd, precutBoundaries]
+      properties:
+        name:
+          type: string
+        fullText:
+          type: string
+        reasoningStart:
+          type: integer
+          minimum: 0
+        reasoningEnd:
+          type: integer
+          minimum: 1
+        precutBoundaries:
+          type: array
+          items:
+            type: integer
+          description: 裁判理由范围内的一级预切边界绝对偏移（升序、去重）
+    TeachingElement:
+      type: object
+      required: [key, start, end, primaryTag]
+      additionalProperties: false
+      properties:
+        key:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: 作业内要素标识；关系作业提交时沿用教师固定集合中的 key
+        start:
+          type: integer
+          minimum: 0
+          description: 要素起始偏移（含），相对全文
+        end:
+          type: integer
+          minimum: 1
+          description: 要素结束偏移（不含），相对全文
+        primaryTag:
+          type: string
+          description: 一级标签；指南 v1.2：IS/AS/SS/JG/JD/Non-O 或 GM/SM/GF/SF
+        subType:
+          type: string
+          description: 二级子类型；GM 为 GM-L/I/U/M/O，SM 为 SM/SM-C；其他一级标签不带子类型
+    RelationOperand:
+      type: object
+      required: [kind, key]
+      additionalProperties: false
+      properties:
+        kind:
+          type: string
+          enum: [element, relation]
+        key:
+          type: string
+          minLength: 1
+          maxLength: 128
+    TeachingRelation:
+      type: object
+      required: [key, kind, operands]
+      additionalProperties: false
+      properties:
+        key:
+          type: string
+          minLength: 1
+          maxLength: 128
+        kind:
+          type: string
+          enum: [S, A, J, M, I]
+          description: S 支持 / A 反对 / M 匹配（恰好 2 个操作数且顺序有意义）；J 组合 / I 同一（至少 2 个且无方向）
+        operands:
+          type: array
+          minItems: 2
+          items:
+            $ref: '#/components/schemas/RelationOperand'
+    TeachingAnswer:
+      type: object
+      required: [elements, relations]
+      additionalProperties: false
+      properties:
+        elements:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeachingElement'
+        relations:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeachingRelation'
+    HomeworkSummary:
+      type: object
+      required: [id, title, type, status, createdAt, guideName, guideVersion]
+      properties:
+        id:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        title:
+          type: string
+        type:
+          $ref: '#/components/schemas/HomeworkType'
+        status:
+          $ref: '#/components/schemas/HomeworkStatus'
+        createdAt:
+          type: string
+          format: date-time
+        guideName:
+          type: string
+        guideVersion:
+          type: string
+        submittedCount:
+          type: integer
+          minimum: 0
+          description: 教师视角：该作业成功提交的去重学生人数；学生视角不返回
+        submitted:
+          type: boolean
+          description: 学生视角：本人是否已成功提交；教师视角不返回
+        score:
+          type: number
+          minimum: 0
+          maximum: 1
+          nullable: true
+          description: 学生视角：本人首次成功提交的正确率；未提交为 null；教师视角不返回或为 null
+    HomeworkDetail:
+      type: object
+      required: [id, title, type, status, createdAt, guide, document]
+      properties:
+        id:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        title:
+          type: string
+        type:
+          $ref: '#/components/schemas/HomeworkType'
+        status:
+          $ref: '#/components/schemas/HomeworkStatus'
+        createdAt:
+          type: string
+          format: date-time
+        guide:
+          $ref: '#/components/schemas/HomeworkGuide'
+        document:
+          $ref: '#/components/schemas/TeachingDocument'
+        elements:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeachingElement'
+          description: 仅关系作业返回教师指定的只读要素集合；命题作业不返回
+        referenceAnswer:
+          $ref: '#/components/schemas/TeachingAnswer'
+          description: 仅教师视角返回；学生视角任何时刻都不返回（提交后经结果接口查看）
+        submitted:
+          type: boolean
+          description: 仅学生视角返回：本人是否已成功提交
+    HomeworkPublishRequest:
+      type: object
+      required: [title, type, guideId, document, answer]
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        type:
+          $ref: '#/components/schemas/HomeworkType'
+        guideId:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        document:
+          $ref: '#/components/schemas/TeachingDocumentInput'
+        answer:
+          $ref: '#/components/schemas/TeachingAnswer'
+    HomeworkSubmissionRequest:
+      type: object
+      required: [requestId, answer]
+      additionalProperties: false
+      properties:
+        requestId:
+          $ref: '#/components/schemas/RequestId'
+        answer:
+          $ref: '#/components/schemas/TeachingAnswer'
+    HomeworkResult:
+      type: object
+      required: [homeworkId, type, score, submittedAt, referenceAnswer, studentAnswer]
+      properties:
+        homeworkId:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        type:
+          $ref: '#/components/schemas/HomeworkType'
+        score:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: 首次提交时持久化的个人正确率
+        submittedAt:
+          type: string
+          format: date-time
+        referenceAnswer:
+          $ref: '#/components/schemas/TeachingAnswer'
+        studentAnswer:
+          $ref: '#/components/schemas/TeachingAnswer'
+    HomeworkStats:
+      type: object
+      required: [homeworkId, title, type, submittedCount, averageScore]
+      properties:
+        homeworkId:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        title:
+          type: string
+        type:
+          $ref: '#/components/schemas/HomeworkType'
+        submittedCount:
+          type: integer
+          minimum: 0
+        averageScore:
+          type: number
+          minimum: 0
+          maximum: 1
+          nullable: true
+          description: 所有成功提交学生个人正确率的算术平均值；无提交时为 null

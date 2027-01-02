@@ -4,6 +4,7 @@ import { RouterLink, useRouter } from 'vue-router'
 import ElementAnswerEditor from '@/components/ElementAnswerEditor.vue'
 import PageState from '@/components/PageState.vue'
 import RelationAnswerEditor from '@/components/RelationAnswerEditor.vue'
+import { loadHomeworkDetail, submitHomework } from '@/api/teaching'
 import {
   buildPrecutSegments,
   requiresSubType,
@@ -13,7 +14,6 @@ import {
   type TeachingElement,
   type TeachingRelation,
 } from '@/domain/teaching'
-import { loadHomeworkDetail, submitHomework } from '@/mocks/teaching'
 import { useSessionStore } from '@/stores/session'
 
 const props = defineProps<{ homeworkId: string }>()
@@ -27,6 +27,7 @@ const elements = ref<TeachingElement[]>([])
 const relations = ref<TeachingRelation[]>([])
 const submitError = ref('')
 const submitting = ref(false)
+const requestId = ref(newRequestId())
 
 const segments = computed(() => (detail.value ? buildPrecutSegments(detail.value.document) : []))
 const reasoningText = computed(() =>
@@ -42,12 +43,20 @@ function typeLabel(type: HomeworkType): string {
   return type === 'element' ? '命题标注作业' : '关系标注作业'
 }
 
+function newRequestId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID()
+  }
+  return `req-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+}
+
 async function load() {
   if (role.value !== 'student') return
+  requestId.value = newRequestId()
   state.value = 'loading'
   errorMessage.value = ''
   try {
-    const data = await loadHomeworkDetail(props.homeworkId, 'student')
+    const data = await loadHomeworkDetail(props.homeworkId, 'student', session.accessToken)
     if (data.submitted) {
       state.value = 'submitted'
       return
@@ -89,10 +98,17 @@ async function submit() {
   submitError.value = ''
   submitting.value = true
   try {
-    await submitHomework(props.homeworkId, {
-      elements: detail.value.type === 'relation' ? (detail.value.elements ?? []) : elements.value,
-      relations: detail.value.type === 'relation' ? relations.value : [],
-    })
+    await submitHomework(
+      props.homeworkId,
+      {
+        requestId: requestId.value,
+        answer: {
+          elements: detail.value.type === 'relation' ? (detail.value.elements ?? []) : elements.value,
+          relations: detail.value.type === 'relation' ? relations.value : [],
+        },
+      },
+      session.accessToken,
+    )
     await router.push({ name: 'homework-result', params: { homeworkId: props.homeworkId } })
   } catch (error) {
     submitError.value = error instanceof Error ? error.message : '提交失败，请保留作答后重试'

@@ -4,23 +4,18 @@ import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import HomeworkResultView from './HomeworkResultView.vue'
 import type { HomeworkDetail, HomeworkResult } from '@/domain/teaching'
+import { loadHomeworkDetail, loadHomeworkResult } from '@/api/teaching'
 import {
-  loadHomeworkDetail,
-  loadHomeworkResult,
   RELATION_REFERENCE_ANSWER,
   RELATION_STUDENT_ANSWER,
   TEACHING_DOCUMENT,
 } from '@/mocks/teaching'
 import { useSessionStore } from '@/stores/session'
 
-vi.mock('@/mocks/teaching', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/mocks/teaching')>()
-  return {
-    ...actual,
-    loadHomeworkResult: vi.fn(actual.loadHomeworkResult),
-    loadHomeworkDetail: vi.fn(actual.loadHomeworkDetail),
-  }
-})
+vi.mock('@/api/teaching', () => ({
+  loadHomeworkResult: vi.fn(),
+  loadHomeworkDetail: vi.fn(),
+}))
 
 const mockResult = vi.mocked(loadHomeworkResult)
 const mockDetail = vi.mocked(loadHomeworkDetail)
@@ -93,8 +88,8 @@ afterEach(() => {
 describe('HomeworkResultView（015 结果对比模板）', () => {
   it('展示正确率、参考答案/本人作答与差异，结果页只读', async () => {
     const w = await mountView(['student'])
-    expect(mockResult).toHaveBeenCalledWith('hw-relation-1')
-    expect(mockDetail).toHaveBeenCalledWith('hw-relation-1', 'student')
+    expect(mockResult).toHaveBeenCalledWith('hw-relation-1', 'test-token')
+    expect(mockDetail).toHaveBeenCalledWith('hw-relation-1', 'student', 'test-token')
     expect(w.text()).toContain('33.3%')
     expect(w.text()).toContain('参考答案')
     expect(w.text()).toContain('我的作答')

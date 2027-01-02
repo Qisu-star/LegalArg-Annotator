@@ -58,6 +58,28 @@ describe('teaching domain（014–016 模板口径）', () => {
     expect(buildNormalizedRelationExpressions(relations, elements).get('r2')).toBe('S(J(P1, P3), P2)')
   })
 
+  it('规范化按最小要素序号排序：P2 在 P10 前，同序号时按规范化表达式稳定排序', () => {
+    const elements: TeachingElement[] = Array.from({ length: 10 }, (_, index) => ({
+      key: `e${index + 1}`,
+      start: index,
+      end: index + 1,
+      primaryTag: 'GF',
+    }))
+    const relations: TeachingRelation[] = [
+      { key: 'r1', kind: 'J', operands: [{ kind: 'element', key: 'e10' }, { kind: 'element', key: 'e2' }] },
+      { key: 'r2', kind: 'J', operands: [{ kind: 'element', key: 'e3' }, { kind: 'element', key: 'e1' }] },
+      { key: 'r3', kind: 'J', operands: [{ kind: 'relation', key: 'r1' }, { kind: 'relation', key: 'r2' }] },
+      { key: 'a1', kind: 'J', operands: [{ kind: 'element', key: 'e1' }, { kind: 'element', key: 'e2' }] },
+      { key: 'a2', kind: 'S', operands: [{ kind: 'element', key: 'e1' }, { kind: 'element', key: 'e3' }] },
+      { key: 'a3', kind: 'J', operands: [{ kind: 'relation', key: 'a2' }, { kind: 'relation', key: 'a1' }] },
+    ]
+    const normalized = buildNormalizedRelationExpressions(relations, elements)
+    expect(normalized.get('r1')).toBe('J(P2, P10)')
+    expect(normalized.get('r2')).toBe('J(P1, P3)')
+    expect(normalized.get('r3')).toBe('J(J(P1, P3), J(P2, P10))')
+    expect(normalized.get('a3')).toBe('J(J(P1, P2), S(P1, P3))')
+  })
+
   it('命题正确率按当前 015 口径：1 个一致 + 1 个多出，参考 2 个 → 0.3333', () => {
     const reference = {
       elements: [

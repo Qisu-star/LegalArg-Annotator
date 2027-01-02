@@ -230,35 +230,61 @@ export function elementTagText(element: Pick<TeachingElement, 'primaryTag' | 'su
   return `${primary} / ${element.subType} ${subTypeName(element.subType)}`
 }
 
+interface RenderedRelation {
+  expression: string
+  minOrdinal: number
+}
+
 function relationExpressionMap(
   relations: TeachingRelation[],
   elements: TeachingElement[],
   normalize: boolean,
 ): Map<string, string> {
-  const elementLabels = new Map(elements.map((element, index) => [element.key, `P${index + 1}`]))
+  const elementOrdinals = new Map(elements.map((element, index) => [element.key, index + 1]))
   const relationByKey = new Map(relations.map((relation) => [relation.key, relation]))
-  const cache = new Map<string, string>()
+  const cache = new Map<string, RenderedRelation>()
   const visiting = new Set<string>()
 
-  const renderRelation = (key: string): string => {
+  function renderOperand(operand: TeachingRelation['operands'][number]): RenderedRelation {
+    if (operand.kind === 'element') {
+      const ordinal = elementOrdinals.get(operand.key)
+      if (ordinal === undefined) {
+        return { expression: `?${operand.key}`, minOrdinal: Number.MAX_SAFE_INTEGER }
+      }
+      return { expression: `P${ordinal}`, minOrdinal: ordinal }
+    }
+    return renderRelation(operand.key)
+  }
+
+  function renderRelation(key: string): RenderedRelation {
     const cached = cache.get(key)
-    if (cached !== undefined) return cached
-    if (visiting.has(key)) return `⟲${key}`
+    if (cached) return cached
+    if (visiting.has(key)) {
+      return { expression: `⟲${key}`, minOrdinal: Number.MAX_SAFE_INTEGER }
+    }
     const relation = relationByKey.get(key)
-    if (!relation) return `?${key}`
+    if (!relation) {
+      return { expression: `?${key}`, minOrdinal: Number.MAX_SAFE_INTEGER }
+    }
     visiting.add(key)
-    const operands = relation.operands.map((operand) =>
-      operand.kind === 'element' ? (elementLabels.get(operand.key) ?? '?') : renderRelation(operand.key),
-    )
-    const renderedOperands = normalize && !RELATION_RULES[relation.kind].ordered ? [...operands].sort() : operands
-    const expression = `${relation.kind}(${renderedOperands.join(', ')})`
+    const operands = relation.operands.map(renderOperand)
+    if (normalize && !RELATION_RULES[relation.kind].ordered) {
+      operands.sort(
+        (left, right) =>
+          left.minOrdinal - right.minOrdinal ||
+          (left.expression < right.expression ? -1 : left.expression > right.expression ? 1 : 0),
+      )
+    }
+    const expression = `${relation.kind}(${operands.map((operand) => operand.expression).join(', ')})`
+    const minOrdinal = Math.min(...operands.map((operand) => operand.minOrdinal))
     visiting.delete(key)
-    cache.set(key, expression)
-    return expression
+    const rendered = { expression, minOrdinal }
+    cache.set(key, rendered)
+    return rendered
   }
 
   for (const relation of relations) renderRelation(relation.key)
-  return cache
+  return new Map([...cache.entries()].map(([key, rendered]) => [key, rendered.expression]))
 }
 
 /** 界面/导出表达式：保留操作数录入顺序。 */
