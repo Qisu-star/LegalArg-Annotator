@@ -144,9 +144,9 @@
   - 前端：`pnpm test` → 24 files / 118 tests 通过（`NODE_OPTIONS=--no-experimental-webstorage` 规避本机 Node 24 的 jsdom localStorage 冲突）；`pnpm typecheck`、`pnpm build` 通过。
   - 真实 MySQL：MySQL 8.0 + Flyway 从空库应用 V1–V9 成功；真实 HTTP 核心流程 59 项断言通过（008→009→010 三阶段、来源映射、结果、JSON/XLSX/PNG 导出、幂等、权限、管理员摘要），边界流程 35 项断言通过（0.80 门槛 422、打回/批注/重提、取消、移交专家、原裁定者 403、专家确认、批注可见性回收、专家结束后原裁定者恢复）；另实测裁定中标注提交 409、非裁定者 pending 403、重复开始 409、`ALREADY_CONFIRMED` details、确认后保存/取消 409。
   - 多文书真实链路：两文书任务第一份关系确认后 result 仍返回 409、任务未完成；第二份确认后任务 completed，result 与 JSON 导出均含两份文书（30 项断言通过）；TaskResultView 多文书展示单测通过。
-  - 并发真实链路：18 项断言通过（并发 start/confirm 不同 requestId 为 200+409，同 requestId 并发 start/confirm 两次 200 且同一裁定；reject/confirm 冲突恰好一个成功；DB 抽查每阶段仅 1 条裁定记录）；缓存修复后复跑核心 59、边界 35、两文书 30 项全部通过。
+  - 并发真实链路：26 项断言通过（并发 start/confirm 不同 requestId 为 200+409、同 requestId 两次 200；reject/confirm、cancel/confirm、transfer/confirm 均恰好一个成功；DB 抽查每阶段仅 1 条裁定记录）；缓存修复后复跑核心 59、边界 35、两文书 30 项全部通过。
   - 真实数据库抽查：task1 relation 阶段两名标注员当前版本分别为 rejected/adopted；确认后的裁定记录重复确认返回 `ALREADY_CONFIRMED` 并带 `adjudicationId`/`adjudicationVersionId`。
 - 未完成 / 待联调：
   - A 的 008–011 工作台、013 图示渲染 UI 尚未在 main；相应页面验收、MyTasks 的 adjudicate/comments 路由接线、结果页图示渲染仍未完成。
-  - 010/011 的 UI 由 A 负责；B 已提供接口、005 入口数据（`comments` / 专家 `adjudicate` 的启用与 `adjudicationId`）与状态摘要。并发 start/confirm 与 reject/confirm 已真实验证；并发取消/确认、移交/确认以及事务故障注入尚未做集成压测。
+  - 010/011 的 UI 由 A 负责；B 已提供接口、005 入口数据（`comments` / 专家 `adjudicate` 的启用与 `adjudicationId`）与状态摘要。并发 start/confirm、reject/confirm、cancel/confirm、transfer/confirm 已真实验证；事务故障注入尚未做集成压测。
   - Spec 008–012 仍保持“草案”；A/团队确认后回填最终状态与验收结论。

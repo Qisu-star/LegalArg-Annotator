@@ -18,9 +18,9 @@
   - 前端：`pnpm test` → **24 files / 118 tests 通过**；`pnpm typecheck`、`pnpm build` 通过（本机 Node 24 需 `NODE_OPTIONS=--no-experimental-webstorage`）。
   - 真实 MySQL 8：从空库应用 V1–V9；真实 HTTP 核心流程 **59 项断言通过**（008→009→010 三阶段、0.857 F1、来源映射三类、结果、JSON/XLSX/PNG 导出、幂等、权限、管理员导出摘要；另实测参与者导出记录列表返回 3 条），边界流程 **35 项断言通过**（0.80 F1 确认返回 422 `CONSISTENCY_NOT_QUALIFIED`、无效批注 422 且状态不变、合法打回三类批注、重提/取消/移交、原裁定者写 403、专家确认、批注可见性回收、专家结束后原裁定者恢复 pending 视图）；另实测 element 锁定后提交 409、非裁定者 pending 403、重复开始 409、`ALREADY_CONFIRMED` 错误详情以及确认后保存/取消 409。
   - 多文书真实链路：两文书任务第一份文书关系确认后 `result` 仍返回 409、任务未完成；第二份确认后任务 `completed`，`result` 与 JSON 导出均含两份文书（30 项断言通过；结果页多文书展示测试通过）。
-  - 并发真实链路：18 项断言通过——并发 start 不同 requestId 一成功一 409，同 requestId 两次 200 且只创建一条记录；并发 confirm 不同 requestId 一成功一 409 `ALREADY_CONFIRMED`，同 requestId 两次 200 回放同一版本；并发 reject/confirm 恰好一个成功，打回胜出时阶段回到 annotating、结果仍 409；DB 抽查该任务 cutting/element/relation 各仅 1 条裁定记录。缓存修复后复跑核心 59、边界 35、两文书 30 项断言全部通过。
+  - 并发真实链路：26 项断言通过（两组脚本）——并发 start/confirm 不同 requestId 一成功一 409，同 requestId 两次 200 且只创建一条记录；并发 confirm 失败方返回 409 `ALREADY_CONFIRMED`；并发 reject/confirm、cancel/confirm、transfer/confirm 均恰好一个成功，样本中打回与取消分别胜出并解锁阶段、确认在移交竞争中胜出且未发生移交；DB 抽查各裁定阶段仅 1 条裁定记录。缓存修复后复跑核心 59、边界 35、两文书 30 项断言全部通过。
   - 真实数据库抽查：task1 关系阶段两名标注员的当前版本状态分别为 `rejected`/`adopted`，符合“其余参与版本 rejected”的口径。
 - 遗留与需评审事项：
   - A 的 008–011 工作台与 013 图示渲染 UI 尚未在 main，页面验收、010/011 入口到工作台的真实浏览器链路及结果页自动图示仍未完成；B 已提供对应后端接口、005 入口数据和 012 结果/导出页。C 的 014/015 现有测试尚未消费本分支新增的共享向量；待 C 接入后再做最终共享规则复核。
   - `GET /tasks/{taskId}/exports` 是 B 为参与者查看导出记录补充的 operation（Spec 012 Contract 影响未列出），以及 `MyTaskAction.adjudicationId`、单记录裁定、客户端 result + 服务端来源推导、F1 起止点/默认基底口径，均需 A/团队评审确认。
-  - 并发取消/确认、移交/确认组合与事务故障注入尚未做真实集成压测；A 的最终 UI 接入后需复核切割 GET/PUT 契约 oneOf 的生成类型窄化。
+  - 事务回滚/故障注入尚未做真实集成压测；A 的最终 UI 接入后需复核切割 GET/PUT 契约 oneOf 的生成类型窄化。
