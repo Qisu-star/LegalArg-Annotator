@@ -29,6 +29,8 @@ spring:
 mybatis-plus:
   configuration:
     map-underscore-to-camel-case: true
+    # 并发事务等待行锁后必须看到最新已提交状态；禁用跨语句的会话级本地缓存
+    local-cache-scope: statement
   global-config:
     banner: false
 

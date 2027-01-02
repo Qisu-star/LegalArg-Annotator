@@ -10,6 +10,7 @@
   - 012 页面：在 A 的结果/导出 UI 模板尚未合入的情况下，使用现有共享页面语言新增 `TaskResultView`（加载/未完成/空/错误/成功四态、只读最终结果、来源映射与布局展示、异步进度轮询、下载、自定义文件名、图片上传桥接），并接通“我的任务”的 result/export 入口。图片自动渲染仍待 A 的 013 视图；当前页面接受 013 渲染产物作为上传输入。
   - 共享规则复核与对齐：复用 C 的 `AnnotationTagCatalog`、`AnnotationRelationRules`（含嵌套与规范化表达式）及 013 布局字段口径；新增跨语言共享向量 `testdata/annotation/shared-rules.json` 及消费测试（后端 `SharedAnnotationRuleVectorsTest` 4 项、前端 `sharedAnnotationRules.spec.ts` 2 项），B 的 008/009/010 与 C 的 014/015 共用同一组标签、关系、F1 与来源映射期望；C 的 014/015 现有测试尚未接入该文件，待 C 后续消费；未修改共享规则实现。
   - 关键实现口径：一次裁定一条 `adjudication_version` 记录（`adjudicationId` 与确认后的 `adjudicationVersionId` 相同）；客户端提交最终 `result`，服务端校验并推导来源映射，`selections`/`edits` 作为恢复与审计信息保存；切割边界 F1 含裁判理由起止点，默认基底按平均 F1 最高（平局按提交时间/版本标识取最近），确认门槛严格 `> 0.80`；下一阶段确认时复制前一 confirmed 版本的来源映射并保留原来源类型。
+  - 并发一致性：真实 MySQL 行锁场景发现并修复 MyBatis 会话级本地缓存导致“等待行锁后仍读取旧裁定状态”的问题（`application.yml` 设置 `mybatis-plus.configuration.local-cache-scope: statement`）；并发确认失败方现在正确返回 `ALREADY_CONFIRMED`，同 requestId 并发重放返回同一裁定。
   - 迁移迭代：V7/V8 在本地校验期间调整过跨模块外键口径（按计划不新增模块间物理外键），之后在空库重新执行 Flyway 确认 V1–V9 均通过；这些迁移尚未合入 main。
   - 验收证据：Spec 008–012 的验证映射与验收记录已按实际执行情况回填（未执行的前端/并发项保留说明，不把 Spec 状态改为已验收）。
 - 验证：
@@ -17,8 +18,9 @@
   - 前端：`pnpm test` → **24 files / 118 tests 通过**；`pnpm typecheck`、`pnpm build` 通过（本机 Node 24 需 `NODE_OPTIONS=--no-experimental-webstorage`）。
   - 真实 MySQL 8：从空库应用 V1–V9；真实 HTTP 核心流程 **59 项断言通过**（008→009→010 三阶段、0.857 F1、来源映射三类、结果、JSON/XLSX/PNG 导出、幂等、权限、管理员导出摘要；另实测参与者导出记录列表返回 3 条），边界流程 **35 项断言通过**（0.80 F1 确认返回 422 `CONSISTENCY_NOT_QUALIFIED`、无效批注 422 且状态不变、合法打回三类批注、重提/取消/移交、原裁定者写 403、专家确认、批注可见性回收、专家结束后原裁定者恢复 pending 视图）；另实测 element 锁定后提交 409、非裁定者 pending 403、重复开始 409、`ALREADY_CONFIRMED` 错误详情以及确认后保存/取消 409。
   - 多文书真实链路：两文书任务第一份文书关系确认后 `result` 仍返回 409、任务未完成；第二份确认后任务 `completed`，`result` 与 JSON 导出均含两份文书（30 项断言通过；结果页多文书展示测试通过）。
+  - 并发真实链路：18 项断言通过——并发 start 不同 requestId 一成功一 409，同 requestId 两次 200 且只创建一条记录；并发 confirm 不同 requestId 一成功一 409 `ALREADY_CONFIRMED`，同 requestId 两次 200 回放同一版本；并发 reject/confirm 恰好一个成功，打回胜出时阶段回到 annotating、结果仍 409；DB 抽查该任务 cutting/element/relation 各仅 1 条裁定记录。缓存修复后复跑核心 59、边界 35、两文书 30 项断言全部通过。
   - 真实数据库抽查：task1 关系阶段两名标注员的当前版本状态分别为 `rejected`/`adopted`，符合“其余参与版本 rejected”的口径。
 - 遗留与需评审事项：
   - A 的 008–011 工作台与 013 图示渲染 UI 尚未在 main，页面验收、010/011 入口到工作台的真实浏览器链路及结果页自动图示仍未完成；B 已提供对应后端接口、005 入口数据和 012 结果/导出页。C 的 014/015 现有测试尚未消费本分支新增的共享向量；待 C 接入后再做最终共享规则复核。
   - `GET /tasks/{taskId}/exports` 是 B 为参与者查看导出记录补充的 operation（Spec 012 Contract 影响未列出），以及 `MyTaskAction.adjudicationId`、单记录裁定、客户端 result + 服务端来源推导、F1 起止点/默认基底口径，均需 A/团队评审确认。
-  - 并发开始/确认与事务故障注入尚未做真实集成压测；A 的最终 UI 接入后需复核切割 GET/PUT 契约 oneOf 的生成类型窄化。
+  - 并发取消/确认、移交/确认组合与事务故障注入尚未做真实集成压测；A 的最终 UI 接入后需复核切割 GET/PUT 契约 oneOf 的生成类型窄化。
