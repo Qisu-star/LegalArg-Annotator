@@ -4,19 +4,16 @@ import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import HomeworkDetailView from './HomeworkDetailView.vue'
 import type { HomeworkDetail } from '@/domain/teaching'
+import { loadHomeworkDetail } from '@/api/teaching'
 import {
   ELEMENT_REFERENCE_ANSWER,
-  loadHomeworkDetail,
   RELATION_ELEMENTS,
   RELATION_REFERENCE_ANSWER,
   TEACHING_DOCUMENT,
 } from '@/mocks/teaching'
 import { useSessionStore } from '@/stores/session'
 
-vi.mock('@/mocks/teaching', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/mocks/teaching')>()
-  return { ...actual, loadHomeworkDetail: vi.fn(actual.loadHomeworkDetail) }
-})
+vi.mock('@/api/teaching', () => ({ loadHomeworkDetail: vi.fn() }))
 const mockDetail = vi.mocked(loadHomeworkDetail)
 
 let wrapper: VueWrapper | null = null
@@ -75,7 +72,7 @@ afterEach(() => {
 describe('HomeworkDetailView（014 教师参考答案模板）', () => {
   it('教师查看关系参考答案与固定要素，页面只读', async () => {
     const w = await mountView('hw-relation-1', ['teacher'])
-    expect(mockDetail).toHaveBeenCalledWith('hw-relation-1', 'teacher')
+    expect(mockDetail).toHaveBeenCalledWith('hw-relation-1', 'teacher', 'test-token')
     expect(w.text()).toContain('违约责任关系标注练习')
     expect(w.text()).toContain('参考答案（只读）')
     expect(w.text()).toContain('S(P3, P2)')

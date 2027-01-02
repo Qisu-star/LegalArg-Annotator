@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import PageState from '@/components/PageState.vue'
+import { loadHomeworkList } from '@/api/teaching'
 import {
   formatPercent,
   teachingRoleOf,
@@ -9,7 +10,6 @@ import {
   type HomeworkType,
   type TeachingRole,
 } from '@/domain/teaching'
-import { loadHomeworkList } from '@/mocks/teaching'
 import { useSessionStore } from '@/stores/session'
 
 const session = useSessionStore()
@@ -29,7 +29,7 @@ async function load() {
   state.value = 'loading'
   errorMessage.value = ''
   try {
-    items.value = await loadHomeworkList(role.value)
+    items.value = await loadHomeworkList(role.value, session.accessToken)
     state.value = 'ready'
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : '无法加载作业列表，请稍后重试'

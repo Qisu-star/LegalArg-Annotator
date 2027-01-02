@@ -69,18 +69,19 @@
 
 | AC    | 验证方式             | 命令或可复现步骤                                                       | 结果 / 证据      |
 | ----- | -------------------- | ---------------------------------------------------------------------- | ---------------- |
-| AC-01 | API / Contract Test  | 两名教师各发布作业，分别请求 `GET /homework`，检查仅见本人作业           | 未执行；待实现   |
-| AC-02 | API / Contract Test  | 发布合法命题作业，检查教师/学生列表与参考答案字段                       | 未执行；待实现   |
-| AC-03 | API / Contract Test  | 发布合法关系作业；构造缺要素集合、空集合、越界引用，检查 `422`           | 未执行；待实现   |
-| AC-04 | API / 单元测试       | 构造缺失子类型、非法标签、越界/非连续区间的答案，检查发布被拒             | 未执行；待实现   |
-| AC-05 | API / 权限测试       | 无教师权限位用户与匿名调用；教师访问他人作业，检查 `403`/`401`            | 未执行；待实现   |
-| AC-06 | API / 权限测试       | 学生提交前查看作业详情应无参考答案；教师查看应有答案                     | 未执行；待实现   |
-| AC-07 | API / 集成测试       | 发布作业并作答后，检查正式任务/我的任务/导出结果中不含教学数据           | 未执行；待实现   |
-| AC-08 | 组件 / 人工可访问性  | 模拟四态与提交中；仅用键盘发布作业，检查标签、焦点、错误关联             | 未执行；待实现   |
-| AC-09 | API / 集成测试       | 注入/构造发布失败，检查学生不可见、教师列表未新增、输入可重试             | 未执行；待实现   |
+| AC-01 | API / Contract Test  | 两名教师各发布作业，分别请求 `GET /homework`，检查仅见本人作业 | 通过（2027-01-02）：`TeachingServiceTest.listsTeacherHomeworksWithSubmittedCount`；真实 API 联调中教师 2 列表为空、教师 1 仅见本人 2 份作业并含 `submittedCount`。 |
+| AC-02 | API / Contract Test  | 发布合法命题作业，检查教师/学生列表与参考答案字段 | 通过：`TeachingServiceTest.publishesElementHomework`、`TeachingControllerTest.publishesHomework`；真实 API 发布命题作业返回 201，参考答案 2 要素，预切边界由服务端派生并持久化；浏览器发布命题作业成功。 |
+| AC-03 | API / Contract Test  | 发布合法关系作业；构造缺要素集合、空集合、越界引用，检查 `422` | 通过：`TeachingServiceTest.publishesRelationHomework`/`rejectsInvalidPublishRequests`、`TeachingAnswerValidatorTest.validatesRelations`；真实 API 关系发布 201，空要素集合、悬空引用返回 422 且不落库。 |
+| AC-04 | API / 单元测试       | 构造缺失子类型、非法标签、越界/非连续区间的答案，检查发布被拒 | 通过：`TeachingAnswerValidatorTest.rejectsInvalidTags`/`rejectsInvalidRanges`、`TeachingServiceTest.rejectsInvalidPublishRequests`；真实 API 缺 GM/SM 子类型、未对齐预切边界、未知标签均 422 且教师列表不新增记录。 |
+| AC-05 | API / 权限测试       | 无教师权限位用户与匿名调用；教师访问他人作业，检查 `403`/`401` | 通过：`TeachingServiceTest.rejectsPublishForNonTeachersAndMissingGuide`/`teacherSeesReferenceOnlyForOwnHomework`；真实 API 匿名 401，学生/普通用户/专家/管理员列表或发布 403，其他教师详情 404。 |
+| AC-06 | API / 权限测试       | 学生提交前查看作业详情应无参考答案；教师查看应有答案 | 通过：`TeachingServiceTest.studentSeesPublishedHomeworkWithoutReferenceAnswer`；真实 API 学生详情无 `referenceAnswer`（提交前与提交后）、教师本人详情含答案、其他教师 404。 |
+| AC-07 | API / 集成测试       | 发布作业并作答后，检查正式任务/我的任务/导出结果中不含教学数据 | 通过（隔离部分）：教学服务仅访问 `homework`/`submission` 表，不引用 task/annotation/export 表或 Repository；真实 API `/tasks/mine` 与管理员 `/tasks` 均不含教学作业。导出接口未在本分支变更。 |
+| AC-08 | 组件 / 人工可访问性  | 模拟四态与提交中；仅用键盘发布作业，检查标签、焦点、错误关联 | 部分通过：`HomeworkPublishView.spec` 覆盖加载失败/重试、必填错误、提交中禁用、输入保留；浏览器 E2E 覆盖 1440/1280 无横向溢出。**完整键盘/读屏人工走查未执行**。 |
+| AC-09 | API / 集成测试       | 注入/构造发布失败，检查学生不可见、教师列表未新增、输入可重试 | 通过：`TeachingServiceTest.rejectsInvalidPublishRequests` 验证失败不 `insert`；真实 API 失败发布后教师列表仍为 2 份；`HomeworkPublishView.spec` 验证发布失败保留输入并可重试成功。 |
 
 ## 验收记录
 
-- 仓库门禁（计划 `mvn test`、`pnpm test`、`pnpm build`）：未执行；尚无实现。
-- 人工验收：未执行。
-- 已知限制：教师答案在线标注的具体编辑交互复用标注组件的方式在实现中确定；删除作业（P1）、答案导入/作业修改复用（二期）未纳入。
+- 仓库门禁（2027-01-02）：后端 `mvn test` **180 tests，0 failures，0 errors**；前端 `pnpm test` **22 files / 108 tests 通过**；`pnpm build` 通过。
+- 真实环境：独立临时 MySQL 库执行 Flyway **V1–V6 成功（version 6）**；真实 API 联调 43 项通过；浏览器 E2E 命题 23/23、关系 9/9 通过；验证后已停止临时服务并 DROP 临时库。
+- 人工验收：完整键盘/读屏人工走查未执行；浏览器自动化已走查教师发布、参考答案只读、学生作答/结果、教师列表与统计（含 1440/1280 无横向溢出）。
+- 已知限制：作业草稿、修改、删除（P1）、参考答案文件导入/复用（二期）未纳入；Spec 状态保持「草案」待团队评审验收；指南扁平 `tags_json` 采用声明的分组/代码优先、无可识别分组回退 v1.2 全量目录的兼容口径；共享关系/标签规则（`common/annotation`）请 B 在 008/009 复核复用。

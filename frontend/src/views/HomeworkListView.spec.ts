@@ -4,10 +4,10 @@ import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import HomeworkListView from './HomeworkListView.vue'
 import type { HomeworkSummary } from '@/domain/teaching'
-import { loadHomeworkList } from '@/mocks/teaching'
+import { loadHomeworkList } from '@/api/teaching'
 import { useSessionStore } from '@/stores/session'
 
-vi.mock('@/mocks/teaching', () => ({ loadHomeworkList: vi.fn() }))
+vi.mock('@/api/teaching', () => ({ loadHomeworkList: vi.fn() }))
 const mockLoadList = vi.mocked(loadHomeworkList)
 
 let wrapper: VueWrapper | null = null
@@ -87,7 +87,7 @@ describe('HomeworkListView（014/015 教学模板）', () => {
     mockLoadList.mockResolvedValue(teacherItems)
     const w = await mountView(['teacher'])
 
-    expect(mockLoadList).toHaveBeenCalledWith('teacher')
+    expect(mockLoadList).toHaveBeenCalledWith('teacher', 'test-token')
     expect(w.findAll('.teaching-homework-card')).toHaveLength(2)
     expect(w.text()).toContain('共 2 份作业')
     expect(w.text()).toContain('命题标注作业')
@@ -104,7 +104,7 @@ describe('HomeworkListView（014/015 教学模板）', () => {
     mockLoadList.mockResolvedValue(studentItems)
     const w = await mountView(['student'])
 
-    expect(mockLoadList).toHaveBeenCalledWith('student')
+    expect(mockLoadList).toHaveBeenCalledWith('student', 'test-token')
     const unsubmitted = w.get('[data-homework-id="hw-element-1"]')
     expect(unsubmitted.text()).toContain('未做')
     expect(unsubmitted.find('[data-testid="do-homework"]').exists()).toBe(true)

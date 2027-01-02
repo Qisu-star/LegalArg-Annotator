@@ -4,10 +4,10 @@ import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import HomeworkStatsView from './HomeworkStatsView.vue'
 import type { HomeworkStats } from '@/domain/teaching'
-import { loadHomeworkStats } from '@/mocks/teaching'
+import { loadHomeworkStats } from '@/api/teaching'
 import { useSessionStore } from '@/stores/session'
 
-vi.mock('@/mocks/teaching', () => ({ loadHomeworkStats: vi.fn() }))
+vi.mock('@/api/teaching', () => ({ loadHomeworkStats: vi.fn() }))
 const mockLoadStats = vi.mocked(loadHomeworkStats)
 
 let wrapper: VueWrapper | null = null
@@ -64,7 +64,7 @@ describe('HomeworkStatsView（016 统计模板）', () => {
     }
     mockLoadStats.mockResolvedValue(stats)
     const w = await mountView(['teacher'])
-    expect(mockLoadStats).toHaveBeenCalledWith('hw-element-1')
+    expect(mockLoadStats).toHaveBeenCalledWith('hw-element-1', 'test-token')
     expect(w.get('[data-testid="stats-submitted-count"]').text()).toContain('3')
     expect(w.get('[data-testid="stats-average-score"]').text()).toContain('75%')
     expect(w.text()).toContain('不展示学生身份')

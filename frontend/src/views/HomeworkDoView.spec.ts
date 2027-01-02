@@ -4,17 +4,14 @@ import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import HomeworkDoView from './HomeworkDoView.vue'
 import type { HomeworkDetail, HomeworkResult } from '@/domain/teaching'
-import { loadHomeworkDetail, submitHomework, TEACHING_DOCUMENT, RELATION_ELEMENTS } from '@/mocks/teaching'
+import { loadHomeworkDetail, submitHomework } from '@/api/teaching'
+import { TEACHING_DOCUMENT, RELATION_ELEMENTS } from '@/mocks/teaching'
 import { useSessionStore } from '@/stores/session'
 
-vi.mock('@/mocks/teaching', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/mocks/teaching')>()
-  return {
-    ...actual,
-    loadHomeworkDetail: vi.fn(actual.loadHomeworkDetail),
-    submitHomework: vi.fn(actual.submitHomework),
-  }
-})
+vi.mock('@/api/teaching', () => ({
+  loadHomeworkDetail: vi.fn(),
+  submitHomework: vi.fn(),
+}))
 
 const mockLoadDetail = vi.mocked(loadHomeworkDetail)
 const mockSubmit = vi.mocked(submitHomework)
@@ -102,10 +99,13 @@ describe('HomeworkDoView（015 教学模板）', () => {
     await flushPromises()
 
     expect(mockSubmit).toHaveBeenCalledTimes(1)
-    const [homeworkId, answer] = mockSubmit.mock.calls[0]
+    const [homeworkId, payload, token] = mockSubmit.mock.calls[0]
     expect(homeworkId).toBe('hw-element-1')
-    expect(answer.elements).toHaveLength(1)
-    expect(answer.relations).toEqual([])
+    expect(payload.requestId).toEqual(expect.any(String))
+    expect(payload.requestId.length).toBeGreaterThan(0)
+    expect(payload.answer.elements).toHaveLength(1)
+    expect(payload.answer.relations).toEqual([])
+    expect(token).toBe('test-token')
     expect(router.currentRoute.value.name).toBe('homework-result')
     expect(router.currentRoute.value.params.homeworkId).toBe('hw-element-1')
   })

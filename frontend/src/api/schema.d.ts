@@ -400,6 +400,132 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/homework": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 作业列表（按教学角色裁剪）
+         * @description 教师（具有 teacher 权限位）返回本人发布的作业，每项含提交人数；
+         *     学生（具有 student 权限位）返回全部已发布作业，每项含本人提交状态与本人得分。
+         *     同时具备教师与学生权限位时按教师处理（与前端 teachingRoleOf 一致）。
+         *     普通用户、无教师/学生权限位者与系统管理员返回 403。列表不分页，按发布时间倒序。
+         */
+        get: operations["listHomework"];
+        put?: never;
+        /**
+         * 发布作业（教师）
+         * @description 仅具有 teacher 权限位的普通用户可发布；发布是原子操作，成功后立即对学生可见，
+         *     失败不产生学生可见记录。本批不提供草稿、修改、删除、复用接口。
+         *     文书须有全文与裁判理由范围，预切边界由服务端按一级边界规则派生并固定；
+         *     参考答案要素区间须在裁判理由范围内且首尾对齐预切边界（连续片段）、互不重叠。
+         *     GM/SM 必须带对应二级子类型；标签须符合指南标签体系。关系作业必须给出非空要素集合，
+         *     关系只能引用该集合要素或此前已建立的关系，关系类型/元数/方向/去重遵循 009。
+         */
+        post: operations["publishHomework"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/homework/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 作业详情（按角色裁剪）
+         * @description 教师返回本人发布的作业与参考答案；访问他人或不存在的作业返回 404（不泄露存在性）。
+         *     学生返回已发布作业的题目、文书、指南与预切边界；关系作业返回只读要素集合；
+         *     提交前与提交后均不返回参考答案（参考答案仅在 015 结果接口、成功提交后返回），
+         *     submitted 表示本人是否已提交。管理员与无教学权限位者返回 403。
+         */
+        get: operations["getHomework"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/homework/{id}/submissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 学生提交作业（每份作业仅一次）
+         * @description 仅具有 student 权限位的普通用户可提交。requestId 必填（1–128 字符）。
+         *     同一学生对同一作业仅可成功提交一次；首次成功后不可修改、再次提交或撤回。
+         *     同一学生、同一作业在首次成功后 5 分钟内以相同 requestId 重放返回首次成功结果（200）；
+         *     其他重复/并发重复返回 409 ALREADY_SUBMITTED。校验失败返回 422 且不产生提交记录。
+         *     命题作业仅提交要素（relations 必须为空）；关系作业 elements 可为空数组（服务端使用教师固定集合）
+         *     或必须与教师固定集合一致，
+         *     仅提交关系，关系规则遵循 009。提交成功后持久化首次作答与正确率（4 位小数 HALF_UP）。
+         */
+        post: operations["submitHomework"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/homework/{id}/result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 学生本人作业结果（含参考答案）
+         * @description 仅具有 student 权限位且已成功提交该作业的学生本人可查看；返回参考答案、本人作答、
+         *     正确率与首次提交时间。其他学生/角色不可查看（403/404）。未提交时返回 409 NOT_SUBMITTED，
+         *     响应不包含参考答案；作业不存在返回 404。
+         */
+        get: operations["getHomeworkResult"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/homework/{id}/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 作业统计（仅作业所属教师）
+         * @description 仅具有 teacher 权限位且为该作业发布者的用户可访问。返回作业标识、名称、类型、
+         *     成功提交的去重学生人数与所有成功提交个人正确率的算术平均值（4 位小数 HALF_UP）；
+         *     无提交时 submittedCount=0、averageScore=null。不返回学生身份、原始作答等任何明细。
+         *     非教师/管理员 403；不存在或非本人作业 404（不泄露存在性）。
+         */
+        get: operations["getHomeworkStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -832,6 +958,127 @@ export interface components {
             stageStatus: components["schemas"]["AnnotationStageStatus"];
             /** Format: date-time */
             submittedAt: string;
+        };
+        /**
+         * @description 作业类型：element 命题标注作业；relation 关系标注作业
+         * @enum {string}
+         */
+        HomeworkType: "element" | "relation";
+        /**
+         * @description 作业状态；本批只存在已发布作业，无草稿/修改
+         * @enum {string}
+         */
+        HomeworkStatus: "published";
+        HomeworkGuide: {
+            id: string;
+            name: string;
+            version: string;
+        };
+        /** @description 发布作业时提交的文书与裁判理由范围；预切边界由服务端派生，不接受客户端指定。 */
+        TeachingDocumentInput: {
+            name: string;
+            fullText: string;
+            reasoningStart: number;
+            reasoningEnd: number;
+        };
+        TeachingDocument: {
+            name: string;
+            fullText: string;
+            reasoningStart: number;
+            reasoningEnd: number;
+            /** @description 裁判理由范围内的一级预切边界绝对偏移（升序、去重） */
+            precutBoundaries: number[];
+        };
+        TeachingElement: {
+            /** @description 作业内要素标识；关系作业提交时沿用教师固定集合中的 key */
+            key: string;
+            /** @description 要素起始偏移（含），相对全文 */
+            start: number;
+            /** @description 要素结束偏移（不含），相对全文 */
+            end: number;
+            /** @description 一级标签；指南 v1.2：IS/AS/SS/JG/JD/Non-O 或 GM/SM/GF/SF */
+            primaryTag: string;
+            /** @description 二级子类型；GM 为 GM-L/I/U/M/O，SM 为 SM/SM-C；其他一级标签不带子类型 */
+            subType?: string;
+        };
+        RelationOperand: {
+            /** @enum {string} */
+            kind: "element" | "relation";
+            key: string;
+        };
+        TeachingRelation: {
+            key: string;
+            /**
+             * @description S 支持 / A 反对 / M 匹配（恰好 2 个操作数且顺序有意义）；J 组合 / I 同一（至少 2 个且无方向）
+             * @enum {string}
+             */
+            kind: "S" | "A" | "J" | "M" | "I";
+            operands: components["schemas"]["RelationOperand"][];
+        };
+        TeachingAnswer: {
+            elements: components["schemas"]["TeachingElement"][];
+            relations: components["schemas"]["TeachingRelation"][];
+        };
+        HomeworkSummary: {
+            id: string;
+            title: string;
+            type: components["schemas"]["HomeworkType"];
+            status: components["schemas"]["HomeworkStatus"];
+            /** Format: date-time */
+            createdAt: string;
+            guideName: string;
+            guideVersion: string;
+            /** @description 教师视角：该作业成功提交的去重学生人数；学生视角不返回 */
+            submittedCount?: number;
+            /** @description 学生视角：本人是否已成功提交；教师视角不返回 */
+            submitted?: boolean;
+            /** @description 学生视角：本人首次成功提交的正确率；未提交为 null；教师视角不返回或为 null */
+            score?: number | null;
+        };
+        HomeworkDetail: {
+            id: string;
+            title: string;
+            type: components["schemas"]["HomeworkType"];
+            status: components["schemas"]["HomeworkStatus"];
+            /** Format: date-time */
+            createdAt: string;
+            guide: components["schemas"]["HomeworkGuide"];
+            document: components["schemas"]["TeachingDocument"];
+            /** @description 仅关系作业返回教师指定的只读要素集合；命题作业不返回 */
+            elements?: components["schemas"]["TeachingElement"][];
+            /** @description 仅教师视角返回；学生视角任何时刻都不返回（提交后经结果接口查看） */
+            referenceAnswer?: components["schemas"]["TeachingAnswer"];
+            /** @description 仅学生视角返回：本人是否已成功提交 */
+            submitted?: boolean;
+        };
+        HomeworkPublishRequest: {
+            title: string;
+            type: components["schemas"]["HomeworkType"];
+            guideId: string;
+            document: components["schemas"]["TeachingDocumentInput"];
+            answer: components["schemas"]["TeachingAnswer"];
+        };
+        HomeworkSubmissionRequest: {
+            requestId: components["schemas"]["RequestId"];
+            answer: components["schemas"]["TeachingAnswer"];
+        };
+        HomeworkResult: {
+            homeworkId: string;
+            type: components["schemas"]["HomeworkType"];
+            /** @description 首次提交时持久化的个人正确率 */
+            score: number;
+            /** Format: date-time */
+            submittedAt: string;
+            referenceAnswer: components["schemas"]["TeachingAnswer"];
+            studentAnswer: components["schemas"]["TeachingAnswer"];
+        };
+        HomeworkStats: {
+            homeworkId: string;
+            title: string;
+            type: components["schemas"]["HomeworkType"];
+            submittedCount: number;
+            /** @description 所有成功提交学生个人正确率的算术平均值；无提交时为 null */
+            averageScore: number | null;
         };
     };
     responses: never;
@@ -1830,6 +2077,335 @@ export interface operations {
             };
             /** @description 字段或业务校验失败（VALIDATION_FAILED） */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listHomework: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 作业列表（无作业时为空数组） */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeworkSummary"][];
+                };
+            };
+            /** @description 未认证（UNAUTHENTICATED） */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 无教学权限位或系统管理员（FORBIDDEN） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    publishHomework: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HomeworkPublishRequest"];
+            };
+        };
+        responses: {
+            /** @description 发布成功；返回教师视角作业详情（含参考答案与预切边界） */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeworkDetail"];
+                };
+            };
+            /** @description 未认证（UNAUTHENTICATED） */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 无教师权限位或系统管理员（FORBIDDEN） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 指南不存在（NOT_FOUND） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 字段/文书/答案不合法或答案不完整（VALIDATION_FAILED） */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getHomework: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 作业 ULID */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 作业详情（按角色裁剪后的字段） */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeworkDetail"];
+                };
+            };
+            /** @description 未认证（UNAUTHENTICATED） */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 无教学权限位或系统管理员（FORBIDDEN） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 作业不存在或教师访问非本人作业（NOT_FOUND） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    submitHomework: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 作业 ULID */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HomeworkSubmissionRequest"];
+            };
+        };
+        responses: {
+            /** @description 首次提交成功或相同 requestId 重放（返回首次结果） */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeworkResult"];
+                };
+            };
+            /** @description 未认证（UNAUTHENTICATED） */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 无学生权限位或系统管理员（FORBIDDEN） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 作业不存在（NOT_FOUND） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 已提交（ALREADY_SUBMITTED） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description requestId 或作答不合法（VALIDATION_FAILED） */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getHomeworkResult: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 作业 ULID */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 本人结果（不可修改） */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeworkResult"];
+                };
+            };
+            /** @description 未认证（UNAUTHENTICATED） */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 无学生权限位或系统管理员（FORBIDDEN） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 作业不存在（NOT_FOUND） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 尚未提交该作业（NOT_SUBMITTED），不含参考答案 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getHomeworkStats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 作业 ULID */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 聚合统计 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeworkStats"];
+                };
+            };
+            /** @description 未认证（UNAUTHENTICATED） */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 无教师权限位或系统管理员（FORBIDDEN） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 作业不存在或非本人作业（NOT_FOUND） */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

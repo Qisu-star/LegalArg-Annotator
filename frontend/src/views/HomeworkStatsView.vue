@@ -2,13 +2,13 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import PageState from '@/components/PageState.vue'
+import { loadHomeworkStats } from '@/api/teaching'
 import {
   formatPercent,
   teachingRoleOf,
   type HomeworkStats,
   type HomeworkType,
 } from '@/domain/teaching'
-import { loadHomeworkStats } from '@/mocks/teaching'
 import { useSessionStore } from '@/stores/session'
 
 const props = defineProps<{ homeworkId: string }>()
@@ -27,7 +27,7 @@ async function load() {
   state.value = 'loading'
   errorMessage.value = ''
   try {
-    stats.value = await loadHomeworkStats(props.homeworkId)
+    stats.value = await loadHomeworkStats(props.homeworkId, session.accessToken)
     state.value = 'ready'
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : '无法加载作业统计'

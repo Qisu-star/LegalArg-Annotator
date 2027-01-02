@@ -3,13 +3,13 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import HomeworkResultCompare from '@/components/HomeworkResultCompare.vue'
 import PageState from '@/components/PageState.vue'
+import { loadHomeworkDetail, loadHomeworkResult } from '@/api/teaching'
 import {
   teachingRoleOf,
   type HomeworkDetail,
   type HomeworkResult,
   type HomeworkType,
 } from '@/domain/teaching'
-import { loadHomeworkDetail, loadHomeworkResult } from '@/mocks/teaching'
 import { useSessionStore } from '@/stores/session'
 
 const props = defineProps<{ homeworkId: string }>()
@@ -30,8 +30,8 @@ async function load() {
   errorMessage.value = ''
   try {
     const [resultData, detailData] = await Promise.all([
-      loadHomeworkResult(props.homeworkId),
-      loadHomeworkDetail(props.homeworkId, 'student'),
+      loadHomeworkResult(props.homeworkId, session.accessToken),
+      loadHomeworkDetail(props.homeworkId, 'student', session.accessToken),
     ])
     result.value = resultData
     detail.value = detailData

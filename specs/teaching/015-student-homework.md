@@ -75,20 +75,21 @@
 
 | AC    | 验证方式             | 命令或可复现步骤                                                       | 结果 / 证据      |
 | ----- | -------------------- | ---------------------------------------------------------------------- | ---------------- |
-| AC-01 | API / 权限测试       | 以学生/普通用户/教师/专家/管理员/匿名请求作业列表                      | 未执行；待实现   |
-| AC-02 | API + 组件测试       | 学生打开命题作业，检查预切边界、要素/标签操作与无切割裁定入口           | 未执行；待实现   |
-| AC-03 | API + 组件测试       | 学生打开关系作业，检查要素只读与关系建立；尝试改要素被拒                 | 未执行；待实现   |
-| AC-04 | API / 单元测试       | 构造越界/不对齐/重叠/非法标签/缺子类型的命题作答                        | 未执行；待实现   |
-| AC-05 | API / 单元测试       | 构造非法关系操作数与引用，检查 `422`；合法关系提交                       | 未执行；待实现   |
-| AC-06 | API / 并发测试       | 重复/并发提交，检查 `409 ALREADY_SUBMITTED` 与首次结果保留              | 未执行；待实现   |
-| AC-07 | API / 权限测试       | 提交前后查看详情/结果；其他学生或教师查看该结果                          | 未执行；待实现   |
-| AC-08 | API + 组件测试       | 提交成功后检查结果页参考答案、作答、差异、正确率与不可编辑               | 未执行；待实现   |
-| AC-09 | 单元 / 契约测试      | 使用固定样例核对要素与关系正确率公式（含边界）                          | 未执行；待实现   |
-| AC-10 | API / 集成测试       | 产生教学数据后查询正式数据；查询教学数据；检查学生 AI 入口                | 未执行；待实现   |
-| AC-11 | 组件测试             | 模拟四态与键盘流程，检查显示、焦点、错误关联                             | 未执行；待实现   |
+| AC-01 | API / 权限测试       | 以学生/普通用户/教师/专家/管理员/匿名请求作业列表 | 通过：`TeachingServiceTest.listsStudentHomeworksWithOwnSubmissionState`/`listsOnlyForTeachingRoles`；真实 API 学生列表含已发布作业与本人 `submitted`/`score`，普通用户/专家/管理员 403、匿名 401。 |
+| AC-02 | API + 组件测试       | 学生打开命题作业，检查预切边界、要素/标签操作与无切割裁定入口 | 通过：`HomeworkDoView.spec` 学生添加 GM/GM-L 要素并提交；浏览器 E2E 真实加载预切片段、添加要素、提交成功；作业页无切割裁定入口。 |
+| AC-03 | API + 组件测试       | 学生打开关系作业，检查要素只读与关系建立；尝试改要素被拒 | 通过：`HomeworkDoView.spec` 关系要素只读与无新增要素；浏览器关系 E2E 要素只读（2 个）并建立 S 关系成功；真实 API 篡改要素集合返回 422。 |
+| AC-04 | API / 单元测试       | 构造越界/不对齐/重叠/非法标签/缺子类型的命题作答 | 通过（服务/领域测试）：`TeachingAnswerValidatorTest` 覆盖越界、未对齐、重叠、非法标签、缺子类型；`TeachingServiceTest.rejectsInvalidSubmissions` 验证 422 不写库。真实 API 联调未逐项构造学生命题非法作答，关系要素篡改与空 requestId 已实测 422。 |
+| AC-05 | API / 单元测试       | 构造非法关系操作数与引用，检查 `422`；合法关系提交 | 通过：`TeachingAnswerValidatorTest.validatesRelations` 覆盖元数/重复操作数/悬空/前向引用/指南关系类型；`TeachingServiceTest.submitsRelationHomeworkWithFixedElements`；真实 API 合法关系提交、反转 J 操作数规范化判分通过。 |
+| AC-06 | API / 并发测试       | 重复/并发提交，检查 `409 ALREADY_SUBMITTED` 与首次结果保留 | 通过：`TeachingServiceTest.replaysSameRequestIdAndRejectsDifferentOne`/`resolvesConcurrentDuplicateKey`；真实 API 相同 requestId 5 分钟内重放 200 首次结果、不同 requestId 409；4 路并发同 requestId 均 200 且仅 1 条提交，4 路并发不同 requestId 恰 1 成功 3 个 409。 |
+| AC-07 | API / 权限测试       | 提交前后查看详情/结果；其他学生或教师查看该结果 | 通过：`TeachingServiceTest.enforcesSubmitAndResultPermissions`/`returnsOwnResultOnly`；真实 API 未提交结果 409 `NOT_SUBMITTED` 且无参考答案，提交后学生本人可见，其他学生仅见自己的结果（未提交 409），教师/管理员 403。 |
+| AC-08 | API + 组件测试       | 提交成功后检查结果页参考答案、作答、差异、正确率与不可编辑 | 通过：`HomeworkResultView.spec` 展示正确率、参考答案/本人作答、差异且无编辑控件；真实 API 返回参考/本人答案与持久化分数；浏览器 E2E 提交后结果页显示 100%、参考答案/我的作答且无提交控件。 |
+| AC-09 | 单元 / 契约测试      | 使用固定样例核对要素与关系正确率公式（含边界） | 通过：`TeachingScorerTest` 覆盖 0.3333、1.0、0.0、双空 1.0、任一空 0.0、标签不同、S 方向、J 规范化、嵌套与 4 位 HALF_UP；真实 API 命题 0.3333/1.0、关系 1.0。 |
+| AC-10 | API / 集成测试       | 产生教学数据后查询正式数据；查询教学数据；检查学生 AI 入口 | 通过（隔离）：教学只读写 `homework`/`submission`；真实 API `/tasks/mine` 与管理员 `/tasks` 不含教学作业；作业页面无 AI 辅助入口。 |
+| AC-11 | 组件测试             | 模拟四态与键盘流程，检查显示、焦点、错误关联 | 部分通过：`HomeworkDoView.spec`/`HomeworkResultView.spec`/`HomeworkPublishView.spec` 覆盖加载/错误/提交中/空态及交互；浏览器 E2E 覆盖成功流程、结果只读、1440/1280 无横向溢出。**完整键盘/读屏人工走查未执行**。 |
 
 ## 验收记录
 
-- 仓库门禁（计划 `mvn test`、`pnpm test`、`pnpm build`）：未执行；尚无实现。
-- 人工验收：未执行。
-- 已知限制：判分口径的“要素总数/并集”在需求 TCH-16 未细化，本 Spec 采用交集/并集口径并在 AC-09 固定；如教学方要求改为以参考答案为分母，需先更新 Spec 再实现。教学图示、自动判分以外的复杂统计不纳入本批。
+- 仓库门禁（2027-01-02）：后端 `mvn test` **180 tests，0 failures，0 errors**；前端 `pnpm test` **22 files / 108 tests 通过**；`pnpm build` 通过。
+- 真实环境：独立临时 MySQL 库 Flyway V1–V6 成功；真实 API 联调 43 项通过（含并发/重放/越权）；浏览器 E2E 命题 23/23、关系 9/9 通过；验证后已停止服务并 DROP 临时库。
+- 人工验收：完整键盘/读屏人工走查未执行；浏览器自动化已走查命题与关系作业的教师发布、学生做作业/提交、结果对比与统计。
+- 已知限制：判分口径的“要素总数/并集”在需求 TCH-16 未细化，本 Spec 采用交集/并集口径并在 AC-09 固定；如教学方要求改为以参考答案为分母，需先更新 Spec 再实现。教学图示、自动判分以外的复杂统计不纳入本批；Spec 状态保持「草案」待团队评审验收；共享关系/标签规则（`common/annotation`）请 B 在 008/009 复核复用。

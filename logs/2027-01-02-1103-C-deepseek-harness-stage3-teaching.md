@@ -1,0 +1,23 @@
+# 2027-01-02 11:03 — [014/015/016] 阶段 3 C：教学后端实现、V6 迁移与页面接线
+
+- 填写人：徐若楠（C）/ DeepSeek Harness
+- 分支 / 提交：`feat/stage3-teaching-c` / 本次提交（基于 `origin/main` `6616ff6`）
+- 关联 Spec / AC：[014](../specs/teaching/014-homework-publishing.md)、[015](../specs/teaching/015-student-homework.md)、[016](../specs/teaching/016-homework-statistics.md)（AC-01..AC-09 / AC-01..AC-11 / AC-01..AC-06）
+- 完成内容：
+  - 契约（`contracts/openapi.yaml` 0.7.0）：新增 `teaching` tag、6 个 operation（`GET/POST /homework`、`GET /homework/{id}`、`POST /homework/{id}/submissions`、`GET /homework/{id}/result`、`GET /homework/{id}/stats`）与 `HomeworkType/HomeworkGuide/TeachingDocument/TeachingElement/RelationOperand/TeachingRelation/TeachingAnswer/HomeworkSummary/HomeworkDetail/HomeworkPublishRequest/HomeworkSubmissionRequest/HomeworkResult/HomeworkStats` 等 Schema；`frontend/src/api/schema.d.ts` 由 `pnpm gen:api` 重新生成。
+  - 数据库：新增 `V6__teaching_homework_submission.sql`，创建 `homework`、`submission` 两表（ULID、`submission` 唯一 `(homework_id, student_id)`、`request_id`、`score DECIMAL(5,4)`、`submission.homework_id` 外键 `ON DELETE CASCADE`、与正式任务/标注/裁定表完全隔离）。
+  - 共享规则（`backend/.../common/annotation`，请 B 复核复用）：`AnnotationTagCatalog`（指南 v1.2 一级标签、GM/SM 子类型、S/A/J/M/I；指南声明分组/代码时限制，无识别分组时回退全量）、`AnnotationRelationRules`（S/A/M 恰好 2 且保方向，J/I 至少 2；重复操作数/自引用/前向引用/悬空引用拒绝；原序与规范化表达式分离，规范化按最小要素序号递归排序并稳定 tie-break）、`PrecutBoundaryDeriver`（引号外句号/分号派生一级预切边界）。
+  - 教学后端（`modules/teaching`）：实体/仓储/DTO/领域 `TeachingAnswerValidator`、`TeachingScorer`；`TeachingService`（教师列表/发布/详情、学生列表/详情/一次提交/结果、教师统计）；`TeachingController`。发布校验标题/类型/指南/文书/理由范围/参考答案结构/标签/区间对齐/重叠/关系规则，失败不落库；提交命题 `交集/(参考要素数 + 学生多出要素数)`、关系规范化集合 Jaccard、双空 1.0、任一空 0.0，4 位 HALF_UP 持久化；重复提交 409 `ALREADY_SUBMITTED`，同 requestId 5 分钟内重放返回首次成功结果；并发用唯一键 + 独立写入事务处理；统计返回 `homeworkId/title/type/submittedCount/averageScore`，无提交 `averageScore=null`。指南经 `GuideService` 读取并快照名称/版本/标签，不访问 task/annotation/export 表或 Repository。
+  - 前端：新增 `frontend/src/api/teaching.ts`（基于生成类型）；6 个教学视图从 mock 切换真实 API（`HomeworkList/Detail/Do/Result/Stats/Publish`）；`HomeworkPublishView` 新增真实指南选择、文书上传/粘贴（复用 `POST /documents/import`）、提取裁判理由（`POST /documents/extract-reasoning`）、起止偏移校对、预切片段派生与在线参考答案编辑，移除模板示例答案按钮；`HomeworkDoView` 生成并保持 `requestId`。`buildNormalizedRelationExpressions` 改为按最小要素序号升序、递归与稳定 tie-break，和 009 BR-04/015 BR-07 对齐。
+  - 视图/领域测试同步更新：新增发布页文书导入/提取/范围修改/失败重试用例；领域规范化新增 P2/P10 与 tie-break 用例。
+  - 计划与文档：`plans/2027-01-01-stage3-teaching-c.md`；Spec 014–016 验证映射/验收记录回填实测证据（**状态仍为草案，待团队评审验收**）；`specs/README.md` 追加 C 阶段 3 状态记录。
+- 验证：
+  - 后端 `mvn test`（JDK 17.0.21.1 + Maven 3.9.9，`-DargLine=-Djdk.attach.allowAttachSelf=true`、`-Djava.io.tmpdir` 指向工作区）：**180 tests，0 failures，0 errors，BUILD SUCCESS**（新增 50 条：公共规则 12、教学领域 10、教学服务 20、控制器 8，其余为既有 130）。
+  - 前端 `pnpm test`：**22 test files / 108 tests 全部通过**；`pnpm build`（`vue-tsc --noEmit && vite build`）通过。
+  - 真实 MySQL：独立临时库 `legalarg_stage3_verify`（127.0.0.1:3306）从空库执行 Flyway **V1–V6 共 6 个迁移成功（version 6）**；重启后 validate 6 migrations 通过。验证后已停止临时后端/前端并 `DROP DATABASE legalarg_stage3_verify`，未改动任何既有 lab 库。
+  - 真实 API 联调（后端 jar 端口 18080，临时库）：**43 项检查全部通过**（管理员建指南/授权、教师发布命题与关系作业、发布 404/422 失败不落库、列表/详情裁剪、他人作业 404、学生提交 0.3333/1.0、关系 J 规范化、重复 requestId 重放 200、不同 requestId 409、4 路并发同 requestId 全部 200 且仅 1 条提交、4 路并发不同 requestId 恰 1 成功 3 个 409、统计 0.5555/1.0、无提交 null、401/403/404 权限矩阵、`/tasks` 与 `/tasks/mine` 不含教学作业）。
+  - 真实浏览器 E2E（API 鉴权模式 Vite + 无头 Edge）：命题作业 **23/23**、关系作业 **9/9** 检查通过；覆盖教师发布（真实指南、文书全文、裁判理由提取、参考答案）、教师参考答案只读、学生做作业/提交/结果、教师列表与统计；1440/1280 无横向溢出；无页面脚本异常。截图保存在工作区 `e2e/screenshots-stage3/`（未提交）。
+- 遗留 / 下一步：
+  - 014–016 的 Spec 仍为草案：本分支按草案实现，状态变更/验收需 A/B/团队评审确认；请 A 评审契约 0.7.0、页面接线与公共领域规则调整，请 B 复核 `common/annotation` 的归属与后续 008/009 复用（跨语言 `testdata/` 共享向量尚未建立）。
+  - 未执行完整键盘/读屏人工走查；浏览器 E2E 覆盖命题与关系成功流程、四态主要由组件测试覆盖；作业草稿/修改/删除/复用、复杂统计、图示与导出不在 014–016 本批。
+  - 需推送分支并创建 PR（`gh` 不可用，使用 compare 链接）；不直接推 `main`。
