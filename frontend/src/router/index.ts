@@ -12,6 +12,7 @@ import HomeworkStatsView from '@/views/HomeworkStatsView.vue'
 import MyTasksView from '@/views/MyTasksView.vue'
 import TaskCreationView from '@/views/TaskCreationView.vue'
 import TaskManagementView from '@/views/TaskManagementView.vue'
+import TaskResultView from '@/views/TaskResultView.vue'
 import UserManagementView from '@/views/UserManagementView.vue'
 import { useSessionStore } from '@/stores/session'
 import { canAccess, type AccessRule } from './access'
@@ -66,6 +67,17 @@ const routes: RouteRecordRaw[] = [
           access: 'normal',
           title: '切割工作台',
           description: '按两级切割模型合并、拆分和校正切割单元。',
+        },
+      },
+      {
+        path: 'my-tasks/:taskId/result',
+        name: 'task-result',
+        component: TaskResultView,
+        props: true,
+        meta: {
+          access: 'normal',
+          title: '任务结果',
+          description: '参与者查看任务最终裁定结果，并异步导出图示与标注数据。',
         },
       },
       {

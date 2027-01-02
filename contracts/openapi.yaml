@@ -1,11 +1,11 @@
 openapi: 3.0.3
 info:
   title: LegalArg-Annotator API
-  version: 0.7.0
+  version: 0.8.0
   description: |
-    LegalArg-Annotator 的 HTTP 契约。当前包含健康检查、Spec 001–005 的认证、用户/指南、
-    任务创建与任务列表接口、006/007 的切割草稿与提交接口，以及 012 图示上传接口；
-    014–016 教学作业发布、学生作答/结果与统计接口；后续接口继续按 Spec 增补。
+    LegalArg-Annotator 的 HTTP 契约。包含 Spec 001–005 的认证、用户/指南、任务创建与
+    任务列表接口，006–009 的切割/要素/关系标注工作台，010/011 的裁定、打回、取消与
+    专家移交，012 的任务结果、异步导出与图示资产上传，以及 014–016 教学作业接口。
 servers:
   - url: /api
     description: 本地开发反向代理 / 后端上下文路径
@@ -26,6 +26,8 @@ tags:
     description: 标注任务创建与管理
   - name: annotations
     description: 标注草稿、提交与阶段锁定
+  - name: adjudications
+    description: 裁定查看、拼装确认、打回批注、取消与专家移交
   - name: teaching
     description: 教学作业发布、学生作答/结果与作业统计（014–016）
 paths:
@@ -562,10 +564,10 @@ paths:
       operationId: getMyAnnotationState
       summary: 读取本人在任务/文书/当前阶段的标注状态
       description: |
-        Spec 006/007 的标注状态读取接口。只有该任务的标注员可调用；管理员、裁定者、专家和
+        Spec 006–009 的标注状态读取接口。只有该任务的标注员可调用；管理员、裁定者、专家和
         其他标注员返回 403。请求阶段必须是该文书的当前阶段；阶段处于裁定中时仍可读取，
         但 locked=true、writable=false。首次进入无草稿/无论文版本时返回 200，draft 与
-        currentVersion 为 null。阶段 1 当前仅实现 cutting；要素/关系阶段在 008/009 补齐。
+        currentVersion 为 null。响应按 stage 为 cutting / element / relation 三种结构之一。
       security:
         - bearerAuth: []
       parameters:
@@ -588,11 +590,14 @@ paths:
             $ref: '#/components/schemas/AnnotationStage'
       responses:
         '200':
-          description: 本人标注状态
+          description: 本人标注状态（按 stage 区分结构）
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AnnotationMineResponse'
+                oneOf:
+                  - $ref: '#/components/schemas/AnnotationMineResponse'
+                  - $ref: '#/components/schemas/ElementAnnotationMineResponse'
+                  - $ref: '#/components/schemas/RelationAnnotationMineResponse'
         '401':
           description: 未认证（UNAUTHENTICATED）
           content:
@@ -623,9 +628,10 @@ paths:
       operationId: saveAnnotationDraft
       summary: 保存本人当前阶段的草稿
       description: |
-        Spec 006 BR-02/BR-03 的覆盖式草稿保存。草稿不产生版本、不改变阶段状态，可在
-        标注中或待裁定阶段保存；阶段处于裁定中返回 409 STAGE_LOCKED。阶段 1 当前仅支持
-        cutting 内容（units）；cutting 草稿可以不完整，但单元必须是合法的全文偏移。
+        Spec 006–009 的覆盖式草稿保存。草稿不产生版本、不改变阶段状态，可在标注中或
+        待裁定阶段保存；阶段处于裁定中返回 409 STAGE_LOCKED。请求与响应按 stage 区分：
+        cutting 保存 units；element 保存要素标签分配（全部统一切割要素 key，可为待分配）；
+        relation 保存 relations 与 layout。跨阶段字段会被拒绝。
       security:
         - bearerAuth: []
       parameters:
@@ -651,14 +657,20 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CuttingDraftRequest'
+              oneOf:
+                - $ref: '#/components/schemas/CuttingDraftRequest'
+                - $ref: '#/components/schemas/ElementDraftRequest'
+                - $ref: '#/components/schemas/RelationDraftRequest'
       responses:
         '200':
-          description: 草稿已保存
+          description: 草稿已保存（按 stage 区分结构）
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AnnotationDraftView'
+                oneOf:
+                  - $ref: '#/components/schemas/AnnotationDraftView'
+                  - $ref: '#/components/schemas/ElementDraftView'
+                  - $ref: '#/components/schemas/RelationDraftView'
         '401':
           description: 未认证（UNAUTHENTICATED）
           content:
@@ -695,12 +707,13 @@ paths:
       operationId: submitAnnotation
       summary: 提交当前阶段的完整标注结果
       description: |
-        Spec 006/007 的提交接口。仅本任务标注员可调用；阶段锁定返回 409 STAGE_LOCKED，
-        阶段不匹配或已结束返回 409 STAGE_MISMATCH。提交必须携带本阶段完整结果，切割阶段
-        按任务文书的裁判理由范围做无损校验；任何失败都不新增版本、不改变当前有效版本或
-        阶段状态。提交成功追加 cutting_version/cutting_unit 并更新 annotation_slot；当
-        所有标注员都已有当前有效版本且阶段仍为标注中时，阶段转为待裁定。
-        requestId 在 5 分钟内按（用户、资源、requestId）幂等；重放返回首次成功结果。
+        Spec 006–009 的提交接口。仅本任务标注员可调用；阶段锁定返回 409 STAGE_LOCKED，
+        阶段不匹配或已结束返回 409 STAGE_MISMATCH。提交必须携带本阶段完整结果：切割阶段
+        按裁判理由范围做无损校验；要素阶段要求每个统一切割要素有合法一级/二级标签；关系
+        阶段校验操作数、引用顺序与嵌套结构。任何失败都不新增版本、不改变当前有效版本或
+        阶段状态。提交成功更新 annotation_slot；当所有标注员都已有当前重开轮次的有效版本
+        且阶段仍为标注中时，阶段转为待裁定。requestId 在 5 分钟内按（用户、资源、requestId）
+        幂等；重放返回首次成功结果。
       security:
         - bearerAuth: []
       parameters:
@@ -726,7 +739,10 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CuttingSubmitRequest'
+              oneOf:
+                - $ref: '#/components/schemas/CuttingSubmitRequest'
+                - $ref: '#/components/schemas/ElementSubmitRequest'
+                - $ref: '#/components/schemas/RelationSubmitRequest'
       responses:
         '200':
           description: 提交成功
@@ -1213,12 +1229,562 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+  /adjudications/pending:
+    get:
+      tags: [adjudications]
+      operationId: getPendingAdjudication
+      summary: 查看当前阶段待裁定提交、差异与一致率
+      description: |
+        Spec 010 的待裁定查看接口。任务配置的裁定者可读取当前阶段全部有效提交、提交时间、
+        两两一致率与差异项；阶段处于 pending_adjudication 时未锁定，处于 adjudicating 时
+        返回 activeAdjudicationId 供工作台恢复并只允许当前裁定权人（移交后为专家）读取。
+        普通标注员、未移交专家、管理员返回 403；尚无提交、已完成或非当前阶段返回 409。
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: taskId
+          in: query
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        - name: docId
+          in: query
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        - name: stage
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/AnnotationStage'
+      responses:
+        '200':
+          description: 待裁定查看结果
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdjudicationPending'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/StageConflict'
+  /adjudications/start:
+    post:
+      tags: [adjudications]
+      operationId: startAdjudication
+      summary: 开始裁定并锁定当前阶段提交
+      description: |
+        Spec 010 的开始裁定接口。只有任务配置的裁定者可调用；阶段须为 pending_adjudication
+        且至少有 1 份当前提交。成功创建一条 status=draft 的裁定记录、锁定标注提交，
+        未指定 baseVersionId 时切割取平均边界 F1 最高的提交（平局取最近提交），要素/关系
+        取最近提交。同一阶段重复开始（不同 requestId）返回 409。requestId 5 分钟内幂等。
+        本实现一次裁定使用一条记录：adjudicationId 与确认后的 adjudicationVersionId 相同。
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdjudicationStartRequest'
+      responses:
+        '200':
+          description: 裁定草稿已创建，阶段进入 adjudicating
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdjudicationDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/StageConflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+  /adjudications/{adjudicationId}:
+    get:
+      tags: [adjudications]
+      operationId: getAdjudication
+      summary: 读取裁定记录、草稿、差异、预览与来源映射
+      description: |
+        当前裁定权人、原裁定者或移交后的专家可读取；不包含其他标注员的草稿或原始提交。
+        确认后的记录仍可读取，preview 为已确认最终快照；被打回/取消的裁定不再返回结果。
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: adjudicationId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+      responses:
+        '200':
+          description: 裁定工作台读取结果
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdjudicationDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /adjudications/{adjudicationId}/draft:
+    put:
+      tags: [adjudications]
+      operationId: saveAdjudicationDraft
+      summary: 保存裁定拼装草稿
+      description: |
+        当前裁定权人可保存 result、selections 与 edits；服务端对 result 做当前阶段校验并
+        保存，不修改标注提交或阶段状态。result 为前端拼装后的完整/草稿内容，服务端在确认时
+        再以最后一次保存的 result 做严格校验；来源映射不信任前端，在确认时自动推导。
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: adjudicationId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdjudicationDraftRequest'
+      responses:
+        '200':
+          description: 草稿已保存
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdjudicationDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/StageConflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+  /adjudications/{adjudicationId}/confirm:
+    post:
+      tags: [adjudications]
+      operationId: confirmAdjudication
+      summary: 确认采纳并推进阶段
+      description: |
+        Spec 010 的确认采纳接口。仅当前裁定权人可调用；阶段须为 adjudicating 且记录为
+        draft；result 必须通过阶段完整校验。切割阶段两份及以上提交时两两边界 F1 最小值
+        必须严格超过 0.80，否则返回 422 CONSISTENCY_NOT_QUALIFIED；要素/关系无硬门槛。
+        锁定的来源版本标为 adopted，其余标为 rejected；推进阶段并使任务在全部文书的
+        关系阶段完成后变为 completed。requestId 5 分钟内幂等；重复确认返回 409
+        ALREADY_CONFIRMED，details 带回原 adjudicationVersionId。
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: adjudicationId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdjudicationConfirmRequest'
+      responses:
+        '200':
+          description: 已确认并推进阶段
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdjudicationConfirmResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/StageConflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+  /adjudications/{adjudicationId}/reject:
+    post:
+      tags: [adjudications]
+      operationId: rejectAdjudication
+      summary: 全部打回当前阶段（可附批注）
+      description: |
+        Spec 011 的全部打回接口。仅当前裁定权人可在 adjudicating 时调用；可附整份
+        (version)、差异项 (diffItem)、要素 (element)、关系 (relation) 或切割单元 (unit)
+        批注。目标引用必须属于本次裁定对象，否则返回 422 且不改变阶段。成功后阶段回到
+        annotating、解锁并递增重开轮次，本次草稿作废；标注员当前有效版本保留，全部
+        标注员须重新提交。批注对被打回的标注员可见。
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: adjudicationId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdjudicationRejectRequest'
+      responses:
+        '200':
+          description: 已打回
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdjudicationActionResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/StageConflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+  /adjudications/{adjudicationId}/cancel:
+    post:
+      tags: [adjudications]
+      operationId: cancelAdjudication
+      summary: 取消本次裁定
+      description: |
+        仅当前裁定权人可在确认前调用；成功后阶段回到 annotating、解锁、草稿作废并记录
+        cancelled；取消不产生批注。重复取消返回 409，对已确认裁定取消返回 409 ALREADY_CONFIRMED。
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: adjudicationId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+      responses:
+        '200':
+          description: 已取消
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdjudicationActionResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/StageConflict'
+  /adjudications/{adjudicationId}/transfer:
+    post:
+      tags: [adjudications]
+      operationId: transferAdjudicationToExpert
+      summary: 将当前阶段裁定权移交任务配置的专家
+      description: |
+        仅当前原裁定者可在确认前移交，且任务须配置专家；目标必须是任务专家成员，否则
+        返回 422。移交后专家获得同阶段全部裁定操作权，原裁定者写操作返回 403，专家不能
+        再次移交。任务未配置专家时目标校验同样返回 422。
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: adjudicationId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdjudicationTransferRequest'
+      responses:
+        '200':
+          description: 已移交
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdjudicationActionResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/StageConflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+  /adjudications/{adjudicationId}/comments:
+    get:
+      tags: [adjudications]
+      operationId: listAdjudicationComments
+      summary: 读取打回批注
+      description: |
+        当前/原裁定者、移交专家在任意状态可读；被打回的标注员仅在该记录 status=rejected
+        时可读。重新提交后批注保留可查询。管理员、未参与该任务的用户返回 403。
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: adjudicationId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+      responses:
+        '200':
+          description: 批注列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdjudicationCommentsResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /tasks/{taskId}/result:
+    get:
+      tags: [exports]
+      operationId: getTaskResult
+      summary: 查看任务最终裁定结果
+      description: |
+        Spec 012 的最终结果接口。仅任务参与者（创建者、标注员、裁定者、专家）在任务完成后
+        可调用；管理员与非参与者 403。只返回最终 confirmed relation 快照与逐对象来源映射、
+        指南版本信息，不包含标注草稿、原始提交或裁定草稿。任务未完成返回 409 TASK_NOT_COMPLETED。
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+      responses:
+        '200':
+          description: 任务最终结果（全部文书）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/TaskNotCompleted'
+  /tasks/{taskId}/exports:
+    get:
+      tags: [exports]
+      operationId: listTaskExports
+      summary: 查看任务导出记录
+      description: |
+        仅任务参与者可查看该任务的导出记录元数据（导出人、时间、格式、文件名、指南版本与
+        状态）；管理员通过任务管理列表查看摘要，不调用本接口。记录不包含文件内容。
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+      responses:
+        '200':
+          description: 导出记录列表（最新在前）
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ExportRecord'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags: [exports]
+      operationId: createExport
+      summary: 发起异步导出
+      description: |
+        Spec 012 的导出创建接口。仅已完成任务的参与者可调用；请求随即返回 pending 状态，
+        后台生成产物。格式仅 PNG/JPG/SVG/XLSX/JSON；XML/CSV 等返回 422。图片格式必须携带
+        同任务、同格式、同一参与者、未过期且未被使用的 diagramUploadId；数据格式由服务端
+        从最终裁定快照生成。fileName 为可选基础名，非法字符/路径返回 422，最终扩展名由
+        服务端补齐。requestId 5 分钟内幂等，重放不重复创建导出或消费上传。
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateExportRequest'
+      responses:
+        '202':
+          description: 导出任务已创建，状态为 pending
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExportRecord'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/TaskNotCompleted'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+  /exports/{exportId}:
+    get:
+      tags: [exports]
+      operationId: getExport
+      summary: 查询导出进度与记录
+      description: |
+        仅任务参与者可查询；返回状态（pending/running/completed/failed）、进度 0–100、
+        文件名、指南版本、导出人与时间。管理员不能调用本接口。失败原因不包含内部堆栈或
+        服务器路径。
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: exportId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+      responses:
+        '200':
+          description: 导出记录与进度
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExportRecord'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /exports/{exportId}/download:
+    get:
+      tags: [exports]
+      operationId: downloadExport
+      summary: 下载已完成导出产物
+      description: |
+        仅任务参与者可下载；管理员与非参与者 403。未完成/无产物返回 409 EXPORT_NOT_READY，
+        失败返回 409 EXPORT_FAILED。产物按导出记录的文件名返回，下载路径不暴露服务器存储路径。
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: exportId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+      responses:
+        '200':
+          description: 导出文件内容
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/StageConflict'
 components:
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
       bearerFormat: JWT
+  responses:
+    Unauthorized:
+      description: 未认证（UNAUTHENTICATED）
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    Forbidden:
+      description: 无权限（FORBIDDEN）
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    NotFound:
+      description: 资源不存在（NOT_FOUND）
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    ValidationFailed:
+      description: 字段、文件名、目标归属或请求状态非法（VALIDATION_FAILED）
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    StageConflict:
+      description: 阶段/记录状态不匹配、锁定或已确认（STAGE_LOCKED / STAGE_MISMATCH / ALREADY_CONFIRMED / EXPORT_NOT_READY 等，以 code 为准）
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    TaskNotCompleted:
+      description: 任务尚未完成（TASK_NOT_COMPLETED）
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
   schemas:
     HealthResponse:
       type: object
@@ -1753,6 +2319,11 @@ components:
           pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
           nullable: true
           description: 可进入的标注/裁定入口对应的文书 ULID；结果、导出或不可用入口为空
+        adjudicationId:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+          nullable: true
+          description: 裁定中/批注入口对应的裁定记录 ULID；无当前裁定记录时为空
     MyTaskItem:
       type: object
       required: [id, name, creator, participants, roles, status, stageSummary, updatedAt, actions]
@@ -1871,7 +2442,7 @@ components:
     AnnotationStage:
       type: string
       enum: [cutting, element, relation]
-      description: 标注阶段；阶段 1 当前只实现 cutting，element/relation 在 008/009 扩展
+      description: 标注阶段：切割、要素或关系
     AnnotationStageStatus:
       type: string
       enum: [annotating, pending_adjudication, adjudicating, completed]
@@ -2266,3 +2837,933 @@ components:
           maximum: 1
           nullable: true
           description: 所有成功提交学生个人正确率的算术平均值；无提交时为 null
+    AnnotationPrimaryTag:
+      type: string
+      enum: [IS, AS, SS, JG, JD, Non-O, GM, SM, GF, SF]
+      description: 指南 v1.2 一级标签
+    AnnotationSubType:
+      type: string
+      enum: [GM-L, GM-I, GM-U, GM-M, GM-O, SM, SM-C]
+      description: 指南 v1.2 二级子类型；仅 GM/SM 使用
+    StageCuttingUnit:
+      type: object
+      required: [key, seq, start, end]
+      additionalProperties: false
+      properties:
+        key:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+          description: 统一切割单元稳定标识
+        seq:
+          type: integer
+          minimum: 1
+        start:
+          type: integer
+          minimum: 0
+        end:
+          type: integer
+          minimum: 1
+    StageElement:
+      type: object
+      required: [key, seq, start, end]
+      properties:
+        key:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        seq:
+          type: integer
+          minimum: 1
+        start:
+          type: integer
+          minimum: 0
+        end:
+          type: integer
+          minimum: 1
+        primaryTag:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/AnnotationPrimaryTag'
+        subType:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/AnnotationSubType'
+    ElementAssignmentInput:
+      type: object
+      required: [key]
+      additionalProperties: false
+      properties:
+        key:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        primaryTag:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/AnnotationPrimaryTag'
+        subType:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/AnnotationSubType'
+    ElementAssignment:
+      type: object
+      required: [key, primaryTag]
+      additionalProperties: false
+      properties:
+        key:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        primaryTag:
+          $ref: '#/components/schemas/AnnotationPrimaryTag'
+        subType:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/AnnotationSubType'
+    AnnotationRelation:
+      type: object
+      required: [key, kind, operands]
+      additionalProperties: false
+      properties:
+        key:
+          type: string
+          minLength: 1
+          maxLength: 128
+        kind:
+          type: string
+          enum: [S, A, J, M, I]
+        operands:
+          type: array
+          minItems: 2
+          items:
+            $ref: '#/components/schemas/RelationOperand'
+    ElementDraftRequest:
+      type: object
+      required: [elements]
+      additionalProperties: false
+      properties:
+        elements:
+          type: array
+          items:
+            $ref: '#/components/schemas/ElementAssignmentInput'
+    ElementSubmitRequest:
+      type: object
+      required: [requestId, elements]
+      additionalProperties: false
+      properties:
+        requestId:
+          $ref: '#/components/schemas/RequestId'
+        elements:
+          type: array
+          items:
+            $ref: '#/components/schemas/ElementAssignment'
+    ElementDraftView:
+      type: object
+      required: [elements, updatedAt]
+      properties:
+        elements:
+          type: array
+          items:
+            $ref: '#/components/schemas/ElementAssignmentInput'
+        updatedAt:
+          type: string
+          format: date-time
+    AnnotationElementVersion:
+      type: object
+      required: [id, submittedAt, elements]
+      properties:
+        id:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        submittedAt:
+          type: string
+          format: date-time
+        elements:
+          type: array
+          items:
+            $ref: '#/components/schemas/ElementAssignment'
+    ElementAnnotationMineResponse:
+      type: object
+      required: [taskId, docId, stage, stageStatus, locked, writable, document, elements, draft, currentVersion]
+      properties:
+        taskId:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        docId:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        stage:
+          $ref: '#/components/schemas/AnnotationStage'
+        stageStatus:
+          $ref: '#/components/schemas/AnnotationStageStatus'
+        locked:
+          type: boolean
+        writable:
+          type: boolean
+        document:
+          $ref: '#/components/schemas/WorkbenchDocument'
+        elements:
+          type: array
+          items:
+            $ref: '#/components/schemas/StageElement'
+        draft:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/ElementDraftView'
+        currentVersion:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/AnnotationElementVersion'
+    RelationDraftRequest:
+      type: object
+      required: [relations]
+      additionalProperties: false
+      properties:
+        relations:
+          type: array
+          items:
+            $ref: '#/components/schemas/AnnotationRelation'
+        layout:
+          type: object
+          additionalProperties: true
+          nullable: true
+    RelationSubmitRequest:
+      type: object
+      required: [requestId, relations]
+      additionalProperties: false
+      properties:
+        requestId:
+          $ref: '#/components/schemas/RequestId'
+        relations:
+          type: array
+          items:
+            $ref: '#/components/schemas/AnnotationRelation'
+        layout:
+          type: object
+          additionalProperties: true
+          nullable: true
+    RelationDraftView:
+      type: object
+      required: [relations, updatedAt]
+      properties:
+        relations:
+          type: array
+          items:
+            $ref: '#/components/schemas/AnnotationRelation'
+        layout:
+          type: object
+          additionalProperties: true
+          nullable: true
+        updatedAt:
+          type: string
+          format: date-time
+    AnnotationRelationVersion:
+      type: object
+      required: [id, submittedAt, relations]
+      properties:
+        id:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        submittedAt:
+          type: string
+          format: date-time
+        relations:
+          type: array
+          items:
+            $ref: '#/components/schemas/AnnotationRelation'
+        layout:
+          type: object
+          additionalProperties: true
+          nullable: true
+    RelationAnnotationMineResponse:
+      type: object
+      required: [taskId, docId, stage, stageStatus, locked, writable, document, elements, draft, currentVersion]
+      properties:
+        taskId:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        docId:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        stage:
+          $ref: '#/components/schemas/AnnotationStage'
+        stageStatus:
+          $ref: '#/components/schemas/AnnotationStageStatus'
+        locked:
+          type: boolean
+        writable:
+          type: boolean
+        document:
+          $ref: '#/components/schemas/WorkbenchDocument'
+        elements:
+          type: array
+          items:
+            $ref: '#/components/schemas/StageElement'
+        draft:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/RelationDraftView'
+        currentVersion:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/AnnotationRelationVersion'
+    SourceMapping:
+      type: object
+      required: [objectRef, sourceType]
+      properties:
+        objectRef:
+          type: string
+          minLength: 1
+          maxLength: 160
+          description: unit:<key>、element:<key> 或 relation:<key>
+        sourceType:
+          type: string
+          enum: [inherited, version, adjudicator]
+          description: 沿基底/继承上一阶段、来自其他提交版本、裁定者手工编辑
+        sourceVersionId:
+          type: string
+          nullable: true
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+    AdjudicationCuttingUnit:
+      type: object
+      required: [start, end]
+      additionalProperties: false
+      properties:
+        start:
+          type: integer
+          minimum: 0
+        end:
+          type: integer
+          minimum: 1
+    AdjudicationResult:
+      type: object
+      properties:
+        units:
+          type: array
+          nullable: true
+          items:
+            $ref: '#/components/schemas/AdjudicationCuttingUnit'
+        elements:
+          type: array
+          nullable: true
+          items:
+            $ref: '#/components/schemas/ElementAssignmentInput'
+        relations:
+          type: array
+          nullable: true
+          items:
+            $ref: '#/components/schemas/AnnotationRelation'
+        layout:
+          type: object
+          additionalProperties: true
+          nullable: true
+    AdjudicationResultRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        units:
+          type: array
+          items:
+            $ref: '#/components/schemas/CuttingUnit'
+        elements:
+          type: array
+          items:
+            $ref: '#/components/schemas/ElementAssignmentInput'
+        relations:
+          type: array
+          items:
+            $ref: '#/components/schemas/AnnotationRelation'
+        layout:
+          type: object
+          additionalProperties: true
+          nullable: true
+    AdjudicationDraftRequest:
+      type: object
+      required: [result]
+      additionalProperties: false
+      properties:
+        result:
+          $ref: '#/components/schemas/AdjudicationResultRequest'
+        selections:
+          type: array
+          nullable: true
+          items:
+            type: object
+            additionalProperties: true
+          description: 逐项选择状态（服务端原样保存，用于恢复）
+        edits:
+          type: array
+          nullable: true
+          items:
+            type: object
+            additionalProperties: true
+          description: 手动编辑记录（服务端原样保存，用于恢复/审计）
+    AdjudicationStartRequest:
+      type: object
+      required: [taskId, docId, stage, requestId]
+      additionalProperties: false
+      properties:
+        taskId:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        docId:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        stage:
+          $ref: '#/components/schemas/AnnotationStage'
+        requestId:
+          $ref: '#/components/schemas/RequestId'
+        baseVersionId:
+          type: string
+          nullable: true
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+    AdjudicationConfirmRequest:
+      type: object
+      required: [requestId]
+      additionalProperties: false
+      properties:
+        requestId:
+          $ref: '#/components/schemas/RequestId'
+    AdjudicationSubmission:
+      type: object
+      required: [versionId, authorId, authorName, submittedAt, stage]
+      properties:
+        versionId:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        authorId:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        authorName:
+          type: string
+        submittedAt:
+          type: string
+          format: date-time
+        stage:
+          $ref: '#/components/schemas/AnnotationStage'
+        units:
+          type: array
+          nullable: true
+          items:
+            $ref: '#/components/schemas/StageCuttingUnit'
+        elements:
+          type: array
+          nullable: true
+          items:
+            $ref: '#/components/schemas/ElementAssignment'
+        relations:
+          type: array
+          nullable: true
+          items:
+            $ref: '#/components/schemas/AnnotationRelation'
+        layout:
+          type: object
+          additionalProperties: true
+          nullable: true
+    PairwiseConsistency:
+      type: object
+      required: [leftVersionId, rightVersionId, score]
+      properties:
+        leftVersionId:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        rightVersionId:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        score:
+          type: number
+          minimum: 0
+          maximum: 1
+    ConsistencySummary:
+      type: object
+      required: [submissionCount, pairwise]
+      properties:
+        submissionCount:
+          type: integer
+          minimum: 0
+        pairwise:
+          type: array
+          items:
+            $ref: '#/components/schemas/PairwiseConsistency'
+        minimum:
+          type: number
+          nullable: true
+          minimum: 0
+          maximum: 1
+        average:
+          type: number
+          nullable: true
+          minimum: 0
+          maximum: 1
+        cuttingThresholdMet:
+          type: boolean
+          nullable: true
+    CuttingBoundaryDiff:
+      type: object
+      required: [id, position, versionIdsWith, versionIdsWithout]
+      properties:
+        id:
+          type: string
+          example: boundary:3
+        position:
+          type: integer
+        versionIdsWith:
+          type: array
+          items:
+            type: string
+        versionIdsWithout:
+          type: array
+          items:
+            type: string
+    ElementDiffOption:
+      type: object
+      required: [versionIds]
+      properties:
+        primaryTag:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/AnnotationPrimaryTag'
+        subType:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/AnnotationSubType'
+        versionIds:
+          type: array
+          items:
+            type: string
+    ElementDiff:
+      type: object
+      required: [id, key, seq, options]
+      properties:
+        id:
+          type: string
+          example: element:01J...
+        key:
+          type: string
+        seq:
+          type: integer
+        options:
+          type: array
+          items:
+            $ref: '#/components/schemas/ElementDiffOption'
+    RelationDiff:
+      type: object
+      required: [id, normalizedExpression, versionIds]
+      properties:
+        id:
+          type: string
+          example: relation:1
+        normalizedExpression:
+          type: string
+        versionIds:
+          type: array
+          items:
+            type: string
+    AdjudicationPending:
+      type: object
+      required: [taskId, docId, stage, stageStatus, submissions, consistency, cuttingBoundaryDiffs, elementDiffs, relationDiffs]
+      properties:
+        taskId:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        docId:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        stage:
+          $ref: '#/components/schemas/AnnotationStage'
+        stageStatus:
+          $ref: '#/components/schemas/AnnotationStageStatus'
+        activeAdjudicationId:
+          type: string
+          nullable: true
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        defaultBaseVersionId:
+          type: string
+          nullable: true
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        submissions:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdjudicationSubmission'
+        consistency:
+          $ref: '#/components/schemas/ConsistencySummary'
+        cuttingBoundaryDiffs:
+          type: array
+          items:
+            $ref: '#/components/schemas/CuttingBoundaryDiff'
+        elementDiffs:
+          type: array
+          items:
+            $ref: '#/components/schemas/ElementDiff'
+        relationDiffs:
+          type: array
+          items:
+            $ref: '#/components/schemas/RelationDiff'
+    AdjudicationStatus:
+      type: string
+      enum: [draft, confirmed, rejected, cancelled]
+    AdjudicationActionResponse:
+      type: object
+      required: [adjudicationId, status, stageStatus, commentIds]
+      properties:
+        adjudicationId:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        status:
+          type: string
+          enum: [draft, rejected, cancelled]
+        stageStatus:
+          $ref: '#/components/schemas/AnnotationStageStatus'
+        finishedAt:
+          type: string
+          format: date-time
+          nullable: true
+        transferredExpertId:
+          type: string
+          nullable: true
+        transferredAt:
+          type: string
+          format: date-time
+          nullable: true
+        commentIds:
+          type: array
+          items:
+            type: string
+    AdjudicationConfirmResponse:
+      type: object
+      required: [adjudicationId, adjudicationVersionId, status, nextStage, confirmedAt]
+      properties:
+        adjudicationId:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        adjudicationVersionId:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        status:
+          type: string
+          enum: [confirmed]
+        nextStage:
+          type: string
+          enum: [element, relation, completed]
+        confirmedAt:
+          type: string
+          format: date-time
+    AdjudicationCommentRequest:
+      type: object
+      required: [targetType, targetRef, text]
+      additionalProperties: false
+      properties:
+        targetType:
+          type: string
+          enum: [version, diffItem, element, relation, unit]
+        targetRef:
+          type: string
+          minLength: 1
+          maxLength: 160
+        text:
+          type: string
+          minLength: 1
+          maxLength: 2000
+    AdjudicationRejectRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        comments:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdjudicationCommentRequest'
+    AdjudicationTransferRequest:
+      type: object
+      required: [expertId]
+      additionalProperties: false
+      properties:
+        expertId:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+    AdjudicationComment:
+      type: object
+      required: [id, targetType, targetRef, text, authorId, authorName, createdAt]
+      properties:
+        id:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        targetType:
+          type: string
+          enum: [version, diffItem, element, relation, unit]
+        targetRef:
+          type: string
+        text:
+          type: string
+        authorId:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        authorName:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    AdjudicationCommentsResponse:
+      type: object
+      required: [adjudicationId, comments]
+      properties:
+        adjudicationId:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        comments:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdjudicationComment'
+    StageSnapshot:
+      type: object
+      required: [stage, cuttingUnits, elements, relations, layout]
+      properties:
+        stage:
+          $ref: '#/components/schemas/AnnotationStage'
+        cuttingUnits:
+          type: array
+          items:
+            $ref: '#/components/schemas/StageCuttingUnit'
+        elements:
+          type: array
+          items:
+            $ref: '#/components/schemas/StageElement'
+        relations:
+          type: array
+          items:
+            $ref: '#/components/schemas/AnnotationRelation'
+        layout:
+          type: object
+          additionalProperties: true
+          nullable: true
+    AdjudicationDetail:
+      type: object
+      required: [id, taskId, docId, stage, status, stageStatus, baseVersionId, adjudicatorId, adjudicatorName, submissions, consistency, cuttingBoundaryDiffs, elementDiffs, relationDiffs, sourceMappings]
+      properties:
+        id:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        taskId:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        docId:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        stage:
+          $ref: '#/components/schemas/AnnotationStage'
+        status:
+          $ref: '#/components/schemas/AdjudicationStatus'
+        stageStatus:
+          $ref: '#/components/schemas/AnnotationStageStatus'
+        baseVersionId:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        adjudicatorId:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        adjudicatorName:
+          type: string
+        transferredExpertId:
+          type: string
+          nullable: true
+        transferredExpertName:
+          type: string
+          nullable: true
+        transferredAt:
+          type: string
+          format: date-time
+          nullable: true
+        startedAt:
+          type: string
+          format: date-time
+          nullable: true
+        finishedAt:
+          type: string
+          format: date-time
+          nullable: true
+        confirmedAt:
+          type: string
+          format: date-time
+          nullable: true
+        submissions:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdjudicationSubmission'
+        consistency:
+          $ref: '#/components/schemas/ConsistencySummary'
+        cuttingBoundaryDiffs:
+          type: array
+          items:
+            $ref: '#/components/schemas/CuttingBoundaryDiff'
+        elementDiffs:
+          type: array
+          items:
+            $ref: '#/components/schemas/ElementDiff'
+        relationDiffs:
+          type: array
+          items:
+            $ref: '#/components/schemas/RelationDiff'
+        result:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/AdjudicationResult'
+        selections:
+          type: array
+          nullable: true
+          items:
+            type: object
+            additionalProperties: true
+        edits:
+          type: array
+          nullable: true
+          items:
+            type: object
+            additionalProperties: true
+        preview:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/StageSnapshot'
+        sourceMappings:
+          type: array
+          items:
+            $ref: '#/components/schemas/SourceMapping'
+    GuideVersion:
+      type: object
+      required: [id, name, version]
+      properties:
+        id:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        name:
+          type: string
+        version:
+          type: string
+    DocumentResult:
+      type: object
+      required: [docId, name, fullText, reasoningStart, reasoningEnd, finalAdjudicationVersionId, confirmedAt, cuttingUnits, elements, relations, layout, sourceMappings]
+      properties:
+        docId:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        name:
+          type: string
+        fullText:
+          type: string
+        reasoningStart:
+          type: integer
+          minimum: 0
+        reasoningEnd:
+          type: integer
+          minimum: 1
+        finalAdjudicationVersionId:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        confirmedAt:
+          type: string
+          format: date-time
+        cuttingUnits:
+          type: array
+          items:
+            $ref: '#/components/schemas/StageCuttingUnit'
+        elements:
+          type: array
+          items:
+            $ref: '#/components/schemas/StageElement'
+        relations:
+          type: array
+          items:
+            $ref: '#/components/schemas/AnnotationRelation'
+        layout:
+          type: object
+          additionalProperties: true
+          nullable: true
+        sourceMappings:
+          type: array
+          items:
+            $ref: '#/components/schemas/SourceMapping'
+    TaskResult:
+      type: object
+      required: [taskId, taskName, status, completedAt, guide, documents]
+      properties:
+        taskId:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        taskName:
+          type: string
+        status:
+          $ref: '#/components/schemas/TaskStatus'
+        completedAt:
+          type: string
+          format: date-time
+          nullable: true
+        guide:
+          $ref: '#/components/schemas/GuideVersion'
+        documents:
+          type: array
+          items:
+            $ref: '#/components/schemas/DocumentResult'
+    ExportFormat:
+      type: string
+      enum: [PNG, JPG, SVG, XLSX, JSON]
+    ExportStatus:
+      type: string
+      enum: [pending, running, completed, failed]
+    ExportRecord:
+      type: object
+      required: [id, taskId, format, status, progress, fileName, requestedBy, requestedByName, createdAt, downloadable]
+      properties:
+        id:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        taskId:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        format:
+          $ref: '#/components/schemas/ExportFormat'
+        status:
+          $ref: '#/components/schemas/ExportStatus'
+        progress:
+          type: integer
+          minimum: 0
+          maximum: 100
+        fileName:
+          type: string
+        guideVersion:
+          type: string
+          nullable: true
+        requestedBy:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        requestedByName:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        startedAt:
+          type: string
+          format: date-time
+          nullable: true
+        completedAt:
+          type: string
+          format: date-time
+          nullable: true
+        failureReason:
+          type: string
+          nullable: true
+        downloadable:
+          type: boolean
+    CreateExportRequest:
+      type: object
+      required: [format, requestId]
+      additionalProperties: false
+      properties:
+        format:
+          $ref: '#/components/schemas/ExportFormat'
+        fileName:
+          type: string
+          maxLength: 120
+          nullable: true
+          description: 自定义基础文件名（不含路径）；服务端校验非法字符并补齐最终扩展名
+        requestId:
+          $ref: '#/components/schemas/RequestId'
+        diagramUploadId:
+          type: string
+          nullable: true
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+          description: 图片格式必填；数据格式忽略。须为同任务、同格式、同参与者且未过期未消费的上传批次

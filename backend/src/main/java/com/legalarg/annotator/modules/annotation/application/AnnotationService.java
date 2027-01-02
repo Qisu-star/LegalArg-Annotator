@@ -24,12 +24,12 @@ import com.legalarg.annotator.modules.annotation.entity.AnnotationDraft;
 import com.legalarg.annotator.modules.annotation.entity.AnnotationSlot;
 import com.legalarg.annotator.modules.annotation.entity.CuttingUnit;
 import com.legalarg.annotator.modules.annotation.entity.CuttingVersion;
-import com.legalarg.annotator.modules.annotation.entity.RequestIdempotency;
+import com.legalarg.annotator.common.idempotency.RequestIdempotency;
+import com.legalarg.annotator.common.idempotency.RequestIdempotencyRepository;
 import com.legalarg.annotator.modules.annotation.repository.AnnotationDraftRepository;
 import com.legalarg.annotator.modules.annotation.repository.AnnotationSlotRepository;
 import com.legalarg.annotator.modules.annotation.repository.CuttingUnitRepository;
 import com.legalarg.annotator.modules.annotation.repository.CuttingVersionRepository;
-import com.legalarg.annotator.modules.annotation.repository.RequestIdempotencyRepository;
 import com.legalarg.annotator.modules.task.application.TaskStageGateway;
 import com.legalarg.annotator.modules.task.dto.TaskStageAccess;
 import java.time.LocalDateTime;
@@ -227,7 +227,7 @@ public class AnnotationService {
             cuttingUnitRepository.insert(unit);
         }
 
-        upsertSlot(taskId, docId, stage, currentUser.id(), versionId, now);
+        upsertSlot(taskId, docId, stage, currentUser.id(), versionId, access.adjudicationRound(), now);
         String stageStatus = afterSubmitStageStatus(access, taskId, docId, stage);
 
         AnnotationSubmitResponse response = new AnnotationSubmitResponse(
@@ -252,9 +252,11 @@ public class AnnotationService {
                         .eq(AnnotationSlot::getTaskId, taskId)
                         .eq(AnnotationSlot::getDocId, docId)
                         .eq(AnnotationSlot::getStage, stage));
+        int currentRound = access.adjudicationRound();
         Set<String> submitted = new LinkedHashSet<>();
         for (AnnotationSlot slot : slots) {
-            if (slot.getLatestVersionId() != null) {
+            if (slot.getLatestVersionId() != null
+                    && (slot.getSubmitRound() == null ? 0 : slot.getSubmitRound()) == currentRound) {
                 submitted.add(slot.getAuthorId());
             }
         }
@@ -341,7 +343,13 @@ public class AnnotationService {
     }
 
     private void upsertSlot(
-            String taskId, String docId, String stage, String authorId, String versionId, LocalDateTime now) {
+            String taskId,
+            String docId,
+            String stage,
+            String authorId,
+            String versionId,
+            int submitRound,
+            LocalDateTime now) {
         AnnotationSlot existing = findSlot(taskId, docId, stage, authorId);
         if (existing == null) {
             AnnotationSlot slot = new AnnotationSlot();
@@ -351,11 +359,13 @@ public class AnnotationService {
             slot.setStage(stage);
             slot.setAuthorId(authorId);
             slot.setLatestVersionId(versionId);
+            slot.setSubmitRound(submitRound);
             slot.setCreatedAt(now);
             slot.setUpdatedAt(now);
             slotRepository.insert(slot);
         } else {
             existing.setLatestVersionId(versionId);
+            existing.setSubmitRound(submitRound);
             existing.setUpdatedAt(now);
             slotRepository.updateById(existing);
         }

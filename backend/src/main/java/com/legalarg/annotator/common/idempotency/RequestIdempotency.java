@@ -1,4 +1,4 @@
-package com.legalarg.annotator.modules.annotation.entity;
+package com.legalarg.annotator.common.idempotency;
 
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;

@@ -102,6 +102,7 @@ async function mountView() {
       { path: '/', name: 'home', component: { template: '<div />' } },
       { path: '/tasks/new', name: 'task-create', component: { template: '<div />' } },
       { path: '/my-tasks/:taskId/cutting/:docId', name: 'cutting-workbench', component: { template: '<div />' } },
+      { path: '/my-tasks/:taskId/result', name: 'task-result', component: { template: '<div />' } },
     ],
   })
   await router.push('/')
@@ -164,7 +165,7 @@ describe('MyTasksView（Spec 005 页面接线）', () => {
     expect(router.currentRoute.value.params).toMatchObject({ taskId: 'T201', docId: 'D201' })
   })
 
-  it('点击暂未开放工作台的可用入口时给出明确提示，不静默无反应', async () => {
+  it('点击暂未开放工作台时给出提示，结果与导出入口进入结果页', async () => {
     wrapper = await mountView()
     await flushPromises()
 
@@ -177,8 +178,13 @@ describe('MyTasksView（Spec 005 页面接线）', () => {
 
     await wrapper.findAll('.task-card')[2].get('[data-action="result"]').trigger('click')
     await flushPromises()
+    expect(router.currentRoute.value.name).toBe('task-result')
+    expect(router.currentRoute.value.params).toMatchObject({ taskId: 'T203' })
+    expect(router.currentRoute.value.query.export).toBeUndefined()
 
-    expect(router.currentRoute.value.name).toBe('home')
-    expect(wrapper.get('.stage-alert.is-warning').text()).toContain('“查看结果”暂未开放')
+    await wrapper.findAll('.task-card')[2].get('[data-action="export"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.name).toBe('task-result')
+    expect(router.currentRoute.value.query.export).toBe('1')
   })
 })

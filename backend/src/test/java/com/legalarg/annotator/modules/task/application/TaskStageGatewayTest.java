@@ -51,6 +51,7 @@ class TaskStageGatewayTest {
     @DisplayName("006/007 返回当前切割阶段、文书范围与全部标注员")
     void returnsCurrentStageContext() {
         when(taskMemberRepository.selectCount(any())).thenReturn(1L);
+        when(taskRepository.selectById("T1")).thenReturn(task("G1"));
         Document document = document();
         when(documentRepository.selectById("D1")).thenReturn(document);
         DocumentStage cutting = stage("S1", "D1", "cutting", "annotating");
@@ -67,12 +68,14 @@ class TaskStageGatewayTest {
         assertEquals(1, access.reasoningStart());
         assertEquals(5, access.reasoningEnd());
         assertEquals(List.of("U1", "U2"), access.annotatorIds());
+        assertEquals("G1", access.guideId());
     }
 
     @Test
     @DisplayName("006 BR-03 非当前阶段返回 409 STAGE_MISMATCH")
     void rejectsNonCurrentStage() {
         when(taskMemberRepository.selectCount(any())).thenReturn(1L);
+        when(taskRepository.selectById("T1")).thenReturn(task("G1"));
         when(documentRepository.selectById("D1")).thenReturn(document());
         DocumentStage cutting = stage("S1", "D1", "cutting", "completed");
         DocumentStage element = stage("S2", "D1", "element", "annotating");
@@ -90,6 +93,7 @@ class TaskStageGatewayTest {
     @DisplayName("006 BR-03 文书不属于任务时返回 404")
     void rejectsDocumentFromOtherTask() {
         when(taskMemberRepository.selectCount(any())).thenReturn(1L);
+        when(taskRepository.selectById("T1")).thenReturn(task("G1"));
         Document document = document();
         document.setTaskId("T2");
         when(documentRepository.selectById("D1")).thenReturn(document);
@@ -99,6 +103,13 @@ class TaskStageGatewayTest {
 
         assertEquals(HttpStatus.NOT_FOUND, exception.getStatus());
         verifyNoInteractions(documentStageRepository);
+    }
+
+    private static Task task(String guideId) {
+        Task task = new Task();
+        task.setId("T1");
+        task.setGuideId(guideId);
+        return task;
     }
 
     private static Document document() {

@@ -16,5 +16,7 @@ public record TaskStageAccess(
         String stage,
         String stageStatus,
         boolean stageLocked,
-        List<String> annotatorIds) {
+        int adjudicationRound,
+        List<String> annotatorIds,
+        String guideId) {
 }

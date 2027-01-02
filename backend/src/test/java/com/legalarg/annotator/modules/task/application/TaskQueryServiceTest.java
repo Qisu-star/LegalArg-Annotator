@@ -10,7 +10,10 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.legalarg.annotator.common.adjudication.AdjudicationTaskState;
+import com.legalarg.annotator.common.adjudication.AdjudicationTaskStateQuery;
 import com.legalarg.annotator.common.api.ApiException;
+import com.legalarg.annotator.common.export.ExportSummaryQuery;
 import com.legalarg.annotator.common.security.CurrentUser;
 import com.legalarg.annotator.modules.task.dto.ManagedTaskItem;
 import com.legalarg.annotator.modules.task.dto.ManagedTaskPage;
@@ -28,6 +31,7 @@ import com.legalarg.annotator.modules.user.dto.AssignableUser;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -44,8 +48,12 @@ class TaskQueryServiceTest {
     private final TaskMemberRepository taskMemberRepository = mock(TaskMemberRepository.class);
     private final DocumentStageRepository documentStageRepository = mock(DocumentStageRepository.class);
     private final UserQueryService userQueryService = mock(UserQueryService.class);
+    private final ExportSummaryQuery exportSummaryQuery = mock(ExportSummaryQuery.class);
+    private final AdjudicationTaskStateQuery adjudicationTaskStateQuery =
+            mock(AdjudicationTaskStateQuery.class);
     private final TaskQueryService service = new TaskQueryService(
-            taskRepository, taskMemberRepository, documentStageRepository, userQueryService);
+            taskRepository, taskMemberRepository, documentStageRepository, userQueryService,
+            exportSummaryQuery, adjudicationTaskStateQuery);
 
     @Test
     @DisplayName("AC-01 我的任务只返回本人参与的 task，并返回角色、参与人和阶段摘要")
@@ -235,6 +243,88 @@ class TaskQueryServiceTest {
 
         assertFalse(action.enabled());
         assertTrue(action.reason().contains("尚未收到裁定移交"));
+    }
+
+    @Test
+    @DisplayName("011 AC-08 专家在移交后看到可进入的裁定入口与裁定记录标识")
+    void expertSeesTransferredAdjudication() {
+        Task task = task("T7", "专家接手", "U2", "in_progress");
+        List<TaskMember> membership = List.of(member("T7", "U1", "expert"));
+        List<TaskMember> allMembers = List.of(
+                member("T7", "U2", "creator"),
+                member("T7", "U3", "annotator"),
+                member("T7", "U1", "expert"),
+                member("T7", "U4", "adjudicator"));
+        when(taskMemberRepository.selectList(any())).thenReturn(membership, allMembers);
+        when(taskRepository.selectCount(any())).thenReturn(1L);
+        when(taskRepository.selectList(any())).thenReturn(List.of(task));
+        when(documentStageRepository.selectList(any()))
+                .thenReturn(List.of(stage("T7", "D1", "cutting", "adjudicating")));
+        when(userQueryService.findNormalUsersByIds(any())).thenReturn(users());
+        when(adjudicationTaskStateQuery.findActiveDraft("T7", "D1", "cutting"))
+                .thenReturn(Optional.of(new AdjudicationTaskState(
+                        "A1", "T7", "D1", "cutting", "draft", "U4", "U1")));
+
+        MyTaskAction action = action(service.listMyTasks(null, 1, 20, USER).items().get(0), "adjudicate");
+
+        assertTrue(action.enabled());
+        assertEquals("A1", action.adjudicationId());
+        assertEquals("cutting", action.stage());
+        assertEquals("D1", action.docId());
+    }
+
+    @Test
+    @DisplayName("011 AC-08 原裁定者在移交后裁定入口置灰")
+    void adjudicatorDisabledAfterTransfer() {
+        Task task = task("T8", "原裁定者", "U2", "in_progress");
+        List<TaskMember> membership = List.of(member("T8", "U1", "adjudicator"));
+        List<TaskMember> allMembers = List.of(
+                member("T8", "U2", "creator"),
+                member("T8", "U3", "annotator"),
+                member("T8", "U1", "adjudicator"),
+                member("T8", "U4", "expert"));
+        when(taskMemberRepository.selectList(any())).thenReturn(membership, allMembers);
+        when(taskRepository.selectCount(any())).thenReturn(1L);
+        when(taskRepository.selectList(any())).thenReturn(List.of(task));
+        when(documentStageRepository.selectList(any()))
+                .thenReturn(List.of(stage("T8", "D1", "cutting", "adjudicating")));
+        when(userQueryService.findNormalUsersByIds(any())).thenReturn(users());
+        when(adjudicationTaskStateQuery.findActiveDraft("T8", "D1", "cutting"))
+                .thenReturn(Optional.of(new AdjudicationTaskState(
+                        "A2", "T8", "D1", "cutting", "draft", "U1", "U4")));
+
+        MyTaskAction action = action(service.listMyTasks(null, 1, 20, USER).items().get(0), "adjudicate");
+
+        assertFalse(action.enabled());
+        assertTrue(action.reason().contains("移交专家"));
+    }
+
+    @Test
+    @DisplayName("011 AC-02 被打回标注员看到可读批注入口")
+    void annotatorSeesRejectedCommentsAction() {
+        Task task = task("T9", "打回任务", "U2", "in_progress");
+        List<TaskMember> membership = List.of(member("T9", "U1", "annotator"));
+        List<TaskMember> allMembers = List.of(
+                member("T9", "U2", "creator"),
+                member("T9", "U1", "annotator"),
+                member("T9", "U3", "adjudicator"));
+        when(taskMemberRepository.selectList(any())).thenReturn(membership, allMembers);
+        when(taskRepository.selectCount(any())).thenReturn(1L);
+        when(taskRepository.selectList(any())).thenReturn(List.of(task));
+        when(documentStageRepository.selectList(any()))
+                .thenReturn(List.of(stage("T9", "D1", "cutting", "annotating")));
+        when(userQueryService.findNormalUsersByIds(any())).thenReturn(users());
+        when(adjudicationTaskStateQuery.findLatestRejected("T9", "D1", "cutting"))
+                .thenReturn(Optional.of(new AdjudicationTaskState(
+                        "A3", "T9", "D1", "cutting", "rejected", "U3", null)));
+
+        MyTaskItem item = service.listMyTasks(null, 1, 20, USER).items().get(0);
+        MyTaskAction action = action(item, "comments");
+
+        assertTrue(action.enabled());
+        assertEquals("A3", action.adjudicationId());
+        assertTrue(action(item, "annotate").enabled());
+        assertTrue(item.stageSummary().contains("已打回（待重新标注）"));
     }
 
     @Test
