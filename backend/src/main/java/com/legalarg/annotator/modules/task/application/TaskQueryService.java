@@ -2,8 +2,13 @@ package com.legalarg.annotator.modules.task.application;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.legalarg.annotator.common.adjudication.AdjudicationTaskState;
+import com.legalarg.annotator.common.adjudication.AdjudicationTaskStateQuery;
 import com.legalarg.annotator.common.api.ApiException;
+import com.legalarg.annotator.common.export.ExportSummaryItem;
+import com.legalarg.annotator.common.export.ExportSummaryQuery;
 import com.legalarg.annotator.common.security.CurrentUser;
+import com.legalarg.annotator.modules.task.dto.ExportBrief;
 import com.legalarg.annotator.modules.task.dto.ManagedTaskItem;
 import com.legalarg.annotator.modules.task.dto.ManagedTaskPage;
 import com.legalarg.annotator.modules.task.dto.MyTaskAction;
@@ -23,6 +28,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
@@ -60,16 +66,22 @@ public class TaskQueryService {
     private final TaskMemberRepository taskMemberRepository;
     private final DocumentStageRepository documentStageRepository;
     private final UserQueryService userQueryService;
+    private final ExportSummaryQuery exportSummaryQuery;
+    private final AdjudicationTaskStateQuery adjudicationTaskStateQuery;
 
     public TaskQueryService(
             TaskRepository taskRepository,
             TaskMemberRepository taskMemberRepository,
             DocumentStageRepository documentStageRepository,
-            UserQueryService userQueryService) {
+            UserQueryService userQueryService,
+            ExportSummaryQuery exportSummaryQuery,
+            AdjudicationTaskStateQuery adjudicationTaskStateQuery) {
         this.taskRepository = taskRepository;
         this.taskMemberRepository = taskMemberRepository;
         this.documentStageRepository = documentStageRepository;
         this.userQueryService = userQueryService;
+        this.exportSummaryQuery = exportSummaryQuery;
+        this.adjudicationTaskStateQuery = adjudicationTaskStateQuery;
     }
 
     public MyTaskPage listMyTasks(String q, int page, int pageSize, CurrentUser currentUser) {
@@ -128,10 +140,13 @@ public class TaskQueryService {
         Set<String> pageTaskIds = tasks.stream().map(Task::getId).collect(Collectors.toCollection(LinkedHashSet::new));
         Map<String, List<TaskMember>> membersByTask = membersByTask(pageTaskIds);
         Map<String, AssignableUser> users = resolveUsers(tasks, membersByTask);
+        Map<String, List<ExportSummaryItem>> exportsByTask =
+                exportSummaryQuery.findByTaskIds(pageTaskIds);
 
         List<ManagedTaskItem> items = tasks.stream()
                 .map(task -> toManagedTaskItem(
-                        task, membersByTask.getOrDefault(task.getId(), List.of()), users))
+                        task, membersByTask.getOrDefault(task.getId(), List.of()), users,
+                        exportsByTask.getOrDefault(task.getId(), List.of())))
                 .toList();
         return new ManagedTaskPage(items, total, page, pageSize);
     }
@@ -162,6 +177,14 @@ public class TaskQueryService {
         String updatedAt = task.getUpdatedAt() != null
                 ? task.getUpdatedAt().toString()
                 : task.getCreatedAt().toString();
+        String summary = stageSummary(task.getStatus(), stages);
+        if (!STATUS_COMPLETED.equals(task.getStatus()) && roleCodes.contains("annotator")) {
+            Optional<DocumentStage> rejected = rejectedAnnotatingStage(
+                    task.getId(), currentStages(stages));
+            if (rejected.isPresent()) {
+                summary = stageLabel(rejected.get().getStage()) + " · 已打回（待重新标注）";
+            }
+        }
         return new MyTaskItem(
                 task.getId(),
                 task.getName(),
@@ -169,13 +192,16 @@ public class TaskQueryService {
                 participants,
                 roleLabels,
                 task.getStatus(),
-                stageSummary(task.getStatus(), stages),
+                summary,
                 updatedAt,
-                buildActions(task.getStatus(), roleCodes, stages));
+                buildActions(task.getId(), task.getStatus(), currentUserId, roleCodes, stages));
     }
 
     private ManagedTaskItem toManagedTaskItem(
-            Task task, List<TaskMember> members, Map<String, AssignableUser> users) {
+            Task task,
+            List<TaskMember> members,
+            Map<String, AssignableUser> users,
+            List<ExportSummaryItem> exports) {
         List<String> annotators = members.stream()
                 .filter(member -> "annotator".equals(member.getRole()))
                 .sorted(Comparator.comparing(TaskMember::getId))
@@ -200,7 +226,8 @@ public class TaskQueryService {
                 expert,
                 task.getStatus(),
                 task.getCreatedAt().toString(),
-                List.of());
+                exports.stream().map(item -> new ExportBrief(
+                        item.format(), item.status(), item.createdAt())).toList());
     }
 
     private Map<String, List<TaskMember>> membersByTask(Set<String> taskIds) {
@@ -263,7 +290,11 @@ public class TaskQueryService {
     }
 
     private List<MyTaskAction> buildActions(
-            String taskStatus, List<String> roleCodes, List<DocumentStage> stages) {
+            String taskId,
+            String taskStatus,
+            String currentUserId,
+            List<String> roleCodes,
+            List<DocumentStage> stages) {
         List<MyTaskAction> actions = new ArrayList<>();
         if (STATUS_COMPLETED.equals(taskStatus)) {
             actions.add(new MyTaskAction("result", "查看结果", true, null));
@@ -291,39 +322,167 @@ public class TaskQueryService {
                 actions.add(new MyTaskAction(
                         "annotate", "进入" + actionStageLabel(currentStages) + "标注", false, reason, null, null));
             }
+            Optional<CommentsCandidate> rejected = firstRejected(taskId, currentStages);
+            rejected.ifPresent(candidate -> actions.add(new MyTaskAction(
+                    "comments",
+                    "查看批注",
+                    true,
+                    null,
+                    candidate.stage().getStage(),
+                    candidate.stage().getDocId(),
+                    candidate.state().id())));
         }
 
         if (isAdjudicator) {
-            DocumentStage target = firstStage(currentStages, Set.of(STAGE_PENDING_ADJUDICATION, STAGE_ADJUDICATING));
-            if (target != null) {
+            AdjudicationCandidate candidate = adjudicatorCandidate(
+                    taskId, currentUserId, isExpert, currentStages);
+            if (candidate != null) {
                 actions.add(new MyTaskAction(
                         "adjudicate",
-                        "进入" + stageShortLabel(target.getStage()) + "裁定",
+                        "进入" + stageShortLabel(candidate.stage().getStage()) + "裁定",
                         true,
                         null,
-                        target.getStage(),
-                        target.getDocId()));
+                        candidate.stage().getStage(),
+                        candidate.stage().getDocId(),
+                        candidate.state() == null ? null : candidate.state().id()));
             } else {
                 actions.add(new MyTaskAction(
                         "adjudicate",
                         "进入" + actionStageLabel(currentStages) + "裁定",
                         false,
-                        "当前阶段尚未进入待裁定",
+                        adjudicatorDisabledReason(taskId, currentUserId, currentStages),
                         null,
                         null));
             }
         } else if (isExpert) {
-            actions.add(new MyTaskAction(
-                    "adjudicate",
-                    "进入" + actionStageLabel(currentStages) + "裁定",
-                    false,
-                    "专家尚未收到裁定移交",
-                    null,
-                    null));
+            AdjudicationCandidate candidate = expertCandidate(taskId, currentUserId, currentStages);
+            if (candidate != null) {
+                actions.add(new MyTaskAction(
+                        "adjudicate",
+                        "进入" + stageShortLabel(candidate.stage().getStage()) + "裁定",
+                        true,
+                        null,
+                        candidate.stage().getStage(),
+                        candidate.stage().getDocId(),
+                        candidate.state().id()));
+            } else {
+                actions.add(new MyTaskAction(
+                        "adjudicate",
+                        "进入" + actionStageLabel(currentStages) + "裁定",
+                        false,
+                        "专家尚未收到裁定移交",
+                        null,
+                        null));
+            }
         }
 
         actions.add(new MyTaskAction("result", "查看结果", false, "任务尚未完成"));
         return actions;
+    }
+
+    private Optional<DocumentStage> rejectedAnnotatingStage(
+            String taskId, List<DocumentStage> currentStages) {
+        for (DocumentStage stage : sortedCurrentStages(currentStages)) {
+            if (!STAGE_ANNOTATING.equals(stage.getStageStatus())) {
+                continue;
+            }
+            if (adjudicationTaskStateQuery.findLatestRejected(
+                    taskId, stage.getDocId(), stage.getStage()).isPresent()) {
+                return Optional.of(stage);
+            }
+        }
+        return Optional.empty();
+    }
+
+    private Optional<CommentsCandidate> firstRejected(String taskId, List<DocumentStage> currentStages) {
+        for (DocumentStage stage : sortedCurrentStages(currentStages)) {
+            if (STAGE_COMPLETED.equals(stage.getStageStatus())) {
+                continue;
+            }
+            Optional<AdjudicationTaskState> rejected = adjudicationTaskStateQuery.findLatestRejected(
+                    taskId, stage.getDocId(), stage.getStage());
+            if (rejected.isPresent()) {
+                return Optional.of(new CommentsCandidate(stage, rejected.get()));
+            }
+        }
+        return Optional.empty();
+    }
+
+    private AdjudicationCandidate adjudicatorCandidate(
+            String taskId,
+            String currentUserId,
+            boolean isExpert,
+            List<DocumentStage> currentStages) {
+        for (DocumentStage stage : pendingOrAdjudicating(currentStages)) {
+            if (STAGE_PENDING_ADJUDICATION.equals(stage.getStageStatus())) {
+                return new AdjudicationCandidate(stage, null);
+            }
+            Optional<AdjudicationTaskState> active = adjudicationTaskStateQuery.findActiveDraft(
+                    taskId, stage.getDocId(), stage.getStage());
+            if (active.isEmpty()) {
+                return new AdjudicationCandidate(stage, null);
+            }
+            AdjudicationTaskState state = active.get();
+            if (state.transferredExpertId() == null
+                    && currentUserId.equals(state.adjudicatorId())) {
+                return new AdjudicationCandidate(stage, state);
+            }
+            if (isExpert && currentUserId.equals(state.transferredExpertId())) {
+                return new AdjudicationCandidate(stage, state);
+            }
+        }
+        return null;
+    }
+
+    private AdjudicationCandidate expertCandidate(
+            String taskId, String currentUserId, List<DocumentStage> currentStages) {
+        for (DocumentStage stage : sortedCurrentStages(currentStages)) {
+            if (!STAGE_ADJUDICATING.equals(stage.getStageStatus())) {
+                continue;
+            }
+            Optional<AdjudicationTaskState> active = adjudicationTaskStateQuery.findActiveDraft(
+                    taskId, stage.getDocId(), stage.getStage());
+            if (active.isPresent()
+                    && currentUserId.equals(active.get().transferredExpertId())) {
+                return new AdjudicationCandidate(stage, active.get());
+            }
+        }
+        return null;
+    }
+
+    private String adjudicatorDisabledReason(
+            String taskId, String currentUserId, List<DocumentStage> currentStages) {
+        for (DocumentStage stage : pendingOrAdjudicating(currentStages)) {
+            if (!STAGE_ADJUDICATING.equals(stage.getStageStatus())) {
+                continue;
+            }
+            Optional<AdjudicationTaskState> active = adjudicationTaskStateQuery.findActiveDraft(
+                    taskId, stage.getDocId(), stage.getStage());
+            if (active.isPresent()) {
+                AdjudicationTaskState state = active.get();
+                if (state.transferredExpertId() != null) {
+                    return "当前阶段已移交专家";
+                }
+                if (!currentUserId.equals(state.adjudicatorId())) {
+                    return "当前阶段由其他裁定者处理";
+                }
+            }
+        }
+        return "当前阶段尚未进入待裁定";
+    }
+
+    private List<DocumentStage> pendingOrAdjudicating(List<DocumentStage> currentStages) {
+        return sortedCurrentStages(currentStages).stream()
+                .filter(stage -> STAGE_PENDING_ADJUDICATION.equals(stage.getStageStatus())
+                        || STAGE_ADJUDICATING.equals(stage.getStageStatus()))
+                .toList();
+    }
+
+    private List<DocumentStage> sortedCurrentStages(List<DocumentStage> currentStages) {
+        return currentStages.stream()
+                .sorted(Comparator.comparingInt((DocumentStage item) -> stageRank(item.getStage()))
+                        .thenComparingInt(item -> stageStatusRank(item.getStageStatus())))
+                .toList();
     }
 
     /**
@@ -458,5 +617,15 @@ public class TaskQueryService {
         if (q != null && q.length() > 128) {
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "VALIDATION_FAILED", "q 长度不能超过 128");
         }
+    }
+
+    private record AdjudicationCandidate(
+            DocumentStage stage,
+            AdjudicationTaskState state) {
+    }
+
+    private record CommentsCandidate(
+            DocumentStage stage,
+            AdjudicationTaskState state) {
     }
 }

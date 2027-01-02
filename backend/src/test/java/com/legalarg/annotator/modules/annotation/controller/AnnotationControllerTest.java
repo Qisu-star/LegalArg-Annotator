@@ -14,6 +14,8 @@ import com.legalarg.annotator.common.api.ApiException;
 import com.legalarg.annotator.common.api.GlobalExceptionHandler;
 import com.legalarg.annotator.common.security.CurrentUser;
 import com.legalarg.annotator.modules.annotation.application.AnnotationService;
+import com.legalarg.annotator.modules.annotation.application.ElementAnnotationService;
+import com.legalarg.annotator.modules.annotation.application.RelationAnnotationService;
 import com.legalarg.annotator.modules.annotation.dto.AnnotationDraftView;
 import com.legalarg.annotator.modules.annotation.dto.AnnotationMineResponse;
 import com.legalarg.annotator.modules.annotation.dto.AnnotationSubmitResponse;
@@ -37,11 +39,14 @@ class AnnotationControllerTest {
             new CurrentUser("U1", "user01", "normal", List.of());
 
     private final AnnotationService annotationService = mock(AnnotationService.class);
+    private final ElementAnnotationService elementService = mock(ElementAnnotationService.class);
+    private final RelationAnnotationService relationService = mock(RelationAnnotationService.class);
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
-        mockMvc = MockMvcBuilders.standaloneSetup(new AnnotationController(annotationService))
+        mockMvc = MockMvcBuilders.standaloneSetup(new AnnotationController(
+                        annotationService, elementService, relationService, new com.fasterxml.jackson.databind.ObjectMapper()))
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();

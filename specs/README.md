@@ -55,7 +55,7 @@
 
 ## Contract 约定
 
-- **HTTP 基地址统一为 `/api`**；本目录 Spec 的 `Contract 影响` 中列出的路径为相对业务路径（如 `POST /tasks` 对应请求 `/api/tasks`），与设计文档附录 A 保持一致。`contracts/openapi.yaml` 已建立；当前包含健康检查、001–007 的认证/用户/指南/任务/标注切割接口、004 的 `GET /users/assignable` 与 012 的图示上传接口；`MyTaskAction` 另含可选的 `stage`/`docId` 供 006/007 工作台定位（4 参兼容构造保留）。其余 Spec 的实现应与其**同批更新**，字段、Schema 与错误体以 OpenAPI 为权威。
+- **HTTP 基地址统一为 `/api`**；本目录 Spec 的 `Contract 影响` 中列出的路径为相对业务路径（如 `POST /tasks` 对应请求 `/api/tasks`），与设计文档附录 A 保持一致。`contracts/openapi.yaml` 已建立；当前 0.8.0 包含健康检查、001–012 与 014–016 已落地接口（001–007 认证/用户/指南/任务/标注切割、004 的 `GET /users/assignable`、008/009 按 stage 的 oneOf、010/011 裁定与批注、012 结果/导出/图示上传、`MyTaskAction.adjudicationId` 与 014–016 教学接口）；`MyTaskAction` 另含可选的 `stage`/`docId` 供 006–011 工作台定位（兼容构造保留）。A 的 008–011 工作台与 013 图示 UI 尚未合入，其页面联调完成后再冻结最终 UI 验收。其余 Spec 的实现应与其**同批更新**，字段、Schema 与错误体以 OpenAPI 为权威。
 - 若后续 Spec 与设计文档附录 A 的路径或语义不一致，先在 Contract 评审中确认，再同步修订设计文档；不得以某一方当前代码为默认答案。
 - 认证：需要登录的接口在未认证时返回 `401`；已认证但无权限返回 `403`；资源不存在返回 `404`；状态冲突/并发冲突返回 `409`；输入或业务校验失败返回 `422`。错误体统一为 `{ "code": "...", "message": "...", "details": ... }`（`details` 可为空）。
 - 列表响应统一为 `{ items, total, page, pageSize }`（除非单个 Spec 另有说明）；空结果返回 `200` 和空 `items`，不返回 `404` 或 `500`。
@@ -116,6 +116,8 @@
 阶段 3 A 侧模板（2026-12-31，mock 先行）：按 014–016 草案交付教学 UI 模板与共享组件（教师/学生作业列表、发布作业、教师参考答案详情、学生做作业、结果对比、作业统计），使用合成数据且不修改契约/后端/迁移；014–016 Spec 仍为草案，C 后续用真实教学 API 接入。前端 `pnpm test` 22 files / 104 tests 通过、`pnpm build` exit 0；Mock 模式 1440/1280 浏览器走查无横向溢出。008–012 及 013 图示尚未开始，等待 B 的接口/领域准备冻结与团队确认；详见 `plans/2026-12-31-stage3-teaching-ui-templates.md`。
 
 阶段 3 C 侧教学实现与页面接线（2027-01-02，待评审/验收）：按 014–016 草案新增契约 0.7.0（6 个教学 operation 与 Schema）、Flyway V6（`homework`/`submission`）与教学后端（发布/列表/详情/一次提交判分/结果/聚合统计）；前端 6 个页面从 mock 切换真实 API，发布页接入指南、文书导入与裁判理由提取/范围校对，关系规范化对齐 009 BR-04/015 BR-07；公共规则暂置 `common/annotation` 供 B 的 008/009 复核复用。门禁：后端 `mvn test` 180 tests、前端 `pnpm test` 22 files / 108 tests、`pnpm build` 通过；真实临时 MySQL（Flyway V1–V6）+ API 模式前端 + 无头 Edge：API 联调 43 项、命题浏览器 E2E 23/23、关系 E2E 9/9 通过，1440/1280 无横向溢出。未执行完整键盘/读屏人工走查；014–016 Spec 状态仍为草案，待团队评审确认。详见 `plans/2027-01-01-stage3-teaching-c.md`。
+
+阶段 3 B 侧标注、裁定与导出（2027-01-02，待 A UI 联调与团队评审）：实现 008/009 要素与关系后端、010 拼装裁定与确认、011 打回/取消/专家移交、012 结果/异步导出与图示上传，并补齐 005 的批注/专家/结果入口与管理员导出摘要；契约 0.8.0、Flyway V7–V9、012 结果页 `TaskResultView`。复用 C 的标签/关系共享规则并新增 `testdata/annotation/shared-rules.json` 跨语言向量（B 后端 4 项、前端 2 项测试消费，C 的 014/015 测试待接入）。门禁：后端 `mvn test` 220 tests、前端 `pnpm test` 24 files / 118 tests、`pnpm build` 通过；真实 MySQL 8（Flyway V1–V9）+ HTTP 核心 59 项、边界 35 项、两文书 30 项、并发 26 项及校验/负向 33 项断言通过（显式基底、008/009 非法提交 422、012 上传异常矩阵；并发 start/confirm、reject/confirm、cancel/confirm、transfer/confirm；期间修复 MyBatis 会话级缓存导致锁后读旧状态的问题；第一份完成后 result 仍 409，全部完成后任务 completed，结果与 JSON 导出含两份文书）。A 的 008–011 工作台与 013 图示 UI 尚未合入，008–012 Spec 仍为草案；PR #22（<https://github.com/Qisu-star/LegalArg-Annotator/pull/22>）；详见 `plans/2027-01-02-stage3-b-annotation-adjudication-export.md` 与 B 阶段 3 日志。
 
 ## 变更管理
 

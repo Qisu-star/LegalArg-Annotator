@@ -29,12 +29,12 @@ import com.legalarg.annotator.modules.annotation.entity.AnnotationDraft;
 import com.legalarg.annotator.modules.annotation.entity.AnnotationSlot;
 import com.legalarg.annotator.modules.annotation.entity.CuttingUnit;
 import com.legalarg.annotator.modules.annotation.entity.CuttingVersion;
-import com.legalarg.annotator.modules.annotation.entity.RequestIdempotency;
+import com.legalarg.annotator.common.idempotency.RequestIdempotency;
 import com.legalarg.annotator.modules.annotation.repository.AnnotationDraftRepository;
 import com.legalarg.annotator.modules.annotation.repository.AnnotationSlotRepository;
 import com.legalarg.annotator.modules.annotation.repository.CuttingUnitRepository;
 import com.legalarg.annotator.modules.annotation.repository.CuttingVersionRepository;
-import com.legalarg.annotator.modules.annotation.repository.RequestIdempotencyRepository;
+import com.legalarg.annotator.common.idempotency.RequestIdempotencyRepository;
 import com.legalarg.annotator.modules.task.application.TaskStageGateway;
 import com.legalarg.annotator.modules.task.dto.TaskStageAccess;
 import java.time.LocalDateTime;
@@ -327,7 +327,7 @@ class AnnotationServiceTest {
 
     private void stubAccess(String status, boolean locked, List<String> annotators) {
         TaskStageAccess access = new TaskStageAccess(
-                TASK, DOC, "文书", FULL_TEXT, 0, FULL_TEXT.length(), "S1", STAGE, status, locked, annotators);
+                TASK, DOC, "文书", FULL_TEXT, 0, FULL_TEXT.length(), "S1", STAGE, status, locked, 0, annotators, "G1");
         when(gateway.getAnnotatorStage(anyString(), anyString(), anyString(), anyString(), anyBoolean()))
                 .thenReturn(access);
     }

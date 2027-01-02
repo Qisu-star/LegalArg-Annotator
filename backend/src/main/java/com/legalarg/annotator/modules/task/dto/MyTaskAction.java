@@ -9,10 +9,16 @@ public record MyTaskAction(
         boolean enabled,
         String reason,
         String stage,
-        String docId) {
+        String docId,
+        String adjudicationId) {
 
     /** 结果/导出等不需要定位文书与阶段的入口保持兼容。 */
     public MyTaskAction(String key, String label, boolean enabled, String reason) {
-        this(key, label, enabled, reason, null, null);
+        this(key, label, enabled, reason, null, null, null);
+    }
+
+    /** 标注入口等只需要定位文书与阶段的入口保持兼容。 */
+    public MyTaskAction(String key, String label, boolean enabled, String reason, String stage, String docId) {
+        this(key, label, enabled, reason, stage, docId, null);
     }
 }

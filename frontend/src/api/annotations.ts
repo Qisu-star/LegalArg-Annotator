@@ -26,7 +26,8 @@ export async function getCuttingMine(
     headers: authHeaders(token),
   })
   if (error || !data) throw toRequestError(response.status, error)
-  return data
+  // 契约的 GET 响应是 cutting/element/relation 的 oneOf；本函数固定请求 cutting。
+  return data as AnnotationMineResponse
 }
 
 export async function saveCuttingDraft(
@@ -41,7 +42,8 @@ export async function saveCuttingDraft(
     headers: authHeaders(token),
   })
   if (error || !data) throw toRequestError(response.status, error)
-  return data
+  // 契约的 PUT 响应是三种阶段的 oneOf；本函数固定保存 cutting 草稿。
+  return data as AnnotationDraftView
 }
 
 export async function submitCutting(

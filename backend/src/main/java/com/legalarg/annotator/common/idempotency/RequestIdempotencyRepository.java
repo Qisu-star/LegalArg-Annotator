@@ -1,7 +1,6 @@
-package com.legalarg.annotator.modules.annotation.repository;
+package com.legalarg.annotator.common.idempotency;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.legalarg.annotator.modules.annotation.entity.RequestIdempotency;
 import org.apache.ibatis.annotations.Mapper;
 
 @Mapper

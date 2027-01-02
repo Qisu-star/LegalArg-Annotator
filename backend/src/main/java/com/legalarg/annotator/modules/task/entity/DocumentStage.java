@@ -18,6 +18,7 @@ public class DocumentStage {
     private String stageStatus;
     private Boolean stageLocked;
     private LocalDateTime adjudicationStartedAt;
+    private Integer adjudicationRound;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
@@ -75,6 +76,14 @@ public class DocumentStage {
 
     public void setAdjudicationStartedAt(LocalDateTime adjudicationStartedAt) {
         this.adjudicationStartedAt = adjudicationStartedAt;
+    }
+
+    public Integer getAdjudicationRound() {
+        return adjudicationRound;
+    }
+
+    public void setAdjudicationRound(Integer adjudicationRound) {
+        this.adjudicationRound = adjudicationRound;
     }
 
     public LocalDateTime getCreatedAt() {

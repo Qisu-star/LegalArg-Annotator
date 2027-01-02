@@ -70,6 +70,14 @@ function handleAction(task: MyTaskItem, action: MyTaskAction) {
     void router.push({ name: 'cutting-workbench', params: { taskId: task.id, docId: action.docId } })
     return
   }
+  if (action.key === 'result' || action.key === 'export') {
+    void router.push({
+      name: 'task-result',
+      params: { taskId: task.id },
+      query: action.key === 'export' ? { export: '1' } : undefined,
+    })
+    return
+  }
   actionNotice.value = `“${action.label}”暂未开放：对应工作台将在后续阶段提供。`
 }
 

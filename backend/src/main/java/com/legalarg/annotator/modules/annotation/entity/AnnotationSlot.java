@@ -17,6 +17,7 @@ public class AnnotationSlot {
     private String stage;
     private String authorId;
     private String latestVersionId;
+    private Integer submitRound;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
@@ -66,6 +67,14 @@ public class AnnotationSlot {
 
     public void setLatestVersionId(String latestVersionId) {
         this.latestVersionId = latestVersionId;
+    }
+
+    public Integer getSubmitRound() {
+        return submitRound;
+    }
+
+    public void setSubmitRound(Integer submitRound) {
+        this.submitRound = submitRound;
     }
 
     public LocalDateTime getCreatedAt() {

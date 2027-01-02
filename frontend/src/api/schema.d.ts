@@ -288,10 +288,10 @@ export interface paths {
         };
         /**
          * 读取本人在任务/文书/当前阶段的标注状态
-         * @description Spec 006/007 的标注状态读取接口。只有该任务的标注员可调用；管理员、裁定者、专家和
+         * @description Spec 006–009 的标注状态读取接口。只有该任务的标注员可调用；管理员、裁定者、专家和
          *     其他标注员返回 403。请求阶段必须是该文书的当前阶段；阶段处于裁定中时仍可读取，
          *     但 locked=true、writable=false。首次进入无草稿/无论文版本时返回 200，draft 与
-         *     currentVersion 为 null。阶段 1 当前仅实现 cutting；要素/关系阶段在 008/009 补齐。
+         *     currentVersion 为 null。响应按 stage 为 cutting / element / relation 三种结构之一。
          */
         get: operations["getMyAnnotationState"];
         put?: never;
@@ -312,9 +312,10 @@ export interface paths {
         get?: never;
         /**
          * 保存本人当前阶段的草稿
-         * @description Spec 006 BR-02/BR-03 的覆盖式草稿保存。草稿不产生版本、不改变阶段状态，可在
-         *     标注中或待裁定阶段保存；阶段处于裁定中返回 409 STAGE_LOCKED。阶段 1 当前仅支持
-         *     cutting 内容（units）；cutting 草稿可以不完整，但单元必须是合法的全文偏移。
+         * @description Spec 006–009 的覆盖式草稿保存。草稿不产生版本、不改变阶段状态，可在标注中或
+         *     待裁定阶段保存；阶段处于裁定中返回 409 STAGE_LOCKED。请求与响应按 stage 区分：
+         *     cutting 保存 units；element 保存要素标签分配（全部统一切割要素 key，可为待分配）；
+         *     relation 保存 relations 与 layout。跨阶段字段会被拒绝。
          */
         put: operations["saveAnnotationDraft"];
         post?: never;
@@ -335,12 +336,13 @@ export interface paths {
         put?: never;
         /**
          * 提交当前阶段的完整标注结果
-         * @description Spec 006/007 的提交接口。仅本任务标注员可调用；阶段锁定返回 409 STAGE_LOCKED，
-         *     阶段不匹配或已结束返回 409 STAGE_MISMATCH。提交必须携带本阶段完整结果，切割阶段
-         *     按任务文书的裁判理由范围做无损校验；任何失败都不新增版本、不改变当前有效版本或
-         *     阶段状态。提交成功追加 cutting_version/cutting_unit 并更新 annotation_slot；当
-         *     所有标注员都已有当前有效版本且阶段仍为标注中时，阶段转为待裁定。
-         *     requestId 在 5 分钟内按（用户、资源、requestId）幂等；重放返回首次成功结果。
+         * @description Spec 006–009 的提交接口。仅本任务标注员可调用；阶段锁定返回 409 STAGE_LOCKED，
+         *     阶段不匹配或已结束返回 409 STAGE_MISMATCH。提交必须携带本阶段完整结果：切割阶段
+         *     按裁判理由范围做无损校验；要素阶段要求每个统一切割要素有合法一级/二级标签；关系
+         *     阶段校验操作数、引用顺序与嵌套结构。任何失败都不新增版本、不改变当前有效版本或
+         *     阶段状态。提交成功更新 annotation_slot；当所有标注员都已有当前重开轮次的有效版本
+         *     且阶段仍为标注中时，阶段转为待裁定。requestId 在 5 分钟内按（用户、资源、requestId）
+         *     幂等；重放返回首次成功结果。
          */
         post: operations["submitAnnotation"];
         delete?: never;
@@ -518,6 +520,303 @@ export interface paths {
          *     非教师/管理员 403；不存在或非本人作业 404（不泄露存在性）。
          */
         get: operations["getHomeworkStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adjudications/pending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 查看当前阶段待裁定提交、差异与一致率
+         * @description Spec 010 的待裁定查看接口。任务配置的裁定者可读取当前阶段全部有效提交、提交时间、
+         *     两两一致率与差异项；阶段处于 pending_adjudication 时未锁定，处于 adjudicating 时
+         *     返回 activeAdjudicationId 供工作台恢复并只允许当前裁定权人（移交后为专家）读取。
+         *     普通标注员、未移交专家、管理员返回 403；尚无提交、已完成或非当前阶段返回 409。
+         */
+        get: operations["getPendingAdjudication"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adjudications/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 开始裁定并锁定当前阶段提交
+         * @description Spec 010 的开始裁定接口。只有任务配置的裁定者可调用；阶段须为 pending_adjudication
+         *     且至少有 1 份当前提交。成功创建一条 status=draft 的裁定记录、锁定标注提交，
+         *     未指定 baseVersionId 时切割取平均边界 F1 最高的提交（平局取最近提交），要素/关系
+         *     取最近提交。同一阶段重复开始（不同 requestId）返回 409。requestId 5 分钟内幂等。
+         *     本实现一次裁定使用一条记录：adjudicationId 与确认后的 adjudicationVersionId 相同。
+         */
+        post: operations["startAdjudication"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adjudications/{adjudicationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 读取裁定记录、草稿、差异、预览与来源映射
+         * @description 当前裁定权人、原裁定者或移交后的专家可读取；不包含其他标注员的草稿或原始提交。
+         *     确认后的记录仍可读取，preview 为已确认最终快照；被打回/取消的裁定不再返回结果。
+         */
+        get: operations["getAdjudication"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adjudications/{adjudicationId}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 保存裁定拼装草稿
+         * @description 当前裁定权人可保存 result、selections 与 edits；服务端对 result 做当前阶段校验并
+         *     保存，不修改标注提交或阶段状态。result 为前端拼装后的完整/草稿内容，服务端在确认时
+         *     再以最后一次保存的 result 做严格校验；来源映射不信任前端，在确认时自动推导。
+         */
+        put: operations["saveAdjudicationDraft"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adjudications/{adjudicationId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 确认采纳并推进阶段
+         * @description Spec 010 的确认采纳接口。仅当前裁定权人可调用；阶段须为 adjudicating 且记录为
+         *     draft；result 必须通过阶段完整校验。切割阶段两份及以上提交时两两边界 F1 最小值
+         *     必须严格超过 0.80，否则返回 422 CONSISTENCY_NOT_QUALIFIED；要素/关系无硬门槛。
+         *     锁定的来源版本标为 adopted，其余标为 rejected；推进阶段并使任务在全部文书的
+         *     关系阶段完成后变为 completed。requestId 5 分钟内幂等；重复确认返回 409
+         *     ALREADY_CONFIRMED，details 带回原 adjudicationVersionId。
+         */
+        post: operations["confirmAdjudication"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adjudications/{adjudicationId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 全部打回当前阶段（可附批注）
+         * @description Spec 011 的全部打回接口。仅当前裁定权人可在 adjudicating 时调用；可附整份
+         *     (version)、差异项 (diffItem)、要素 (element)、关系 (relation) 或切割单元 (unit)
+         *     批注。目标引用必须属于本次裁定对象，否则返回 422 且不改变阶段。成功后阶段回到
+         *     annotating、解锁并递增重开轮次，本次草稿作废；标注员当前有效版本保留，全部
+         *     标注员须重新提交。批注对被打回的标注员可见。
+         */
+        post: operations["rejectAdjudication"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adjudications/{adjudicationId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 取消本次裁定
+         * @description 仅当前裁定权人可在确认前调用；成功后阶段回到 annotating、解锁、草稿作废并记录
+         *     cancelled；取消不产生批注。重复取消返回 409，对已确认裁定取消返回 409 ALREADY_CONFIRMED。
+         */
+        post: operations["cancelAdjudication"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adjudications/{adjudicationId}/transfer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 将当前阶段裁定权移交任务配置的专家
+         * @description 仅当前原裁定者可在确认前移交，且任务须配置专家；目标必须是任务专家成员，否则
+         *     返回 422。移交后专家获得同阶段全部裁定操作权，原裁定者写操作返回 403，专家不能
+         *     再次移交。任务未配置专家时目标校验同样返回 422。
+         */
+        post: operations["transferAdjudicationToExpert"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adjudications/{adjudicationId}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 读取打回批注
+         * @description 当前/原裁定者、移交专家在任意状态可读；被打回的标注员仅在该记录 status=rejected
+         *     时可读。重新提交后批注保留可查询。管理员、未参与该任务的用户返回 403。
+         */
+        get: operations["listAdjudicationComments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/{taskId}/result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 查看任务最终裁定结果
+         * @description Spec 012 的最终结果接口。仅任务参与者（创建者、标注员、裁定者、专家）在任务完成后
+         *     可调用；管理员与非参与者 403。只返回最终 confirmed relation 快照与逐对象来源映射、
+         *     指南版本信息，不包含标注草稿、原始提交或裁定草稿。任务未完成返回 409 TASK_NOT_COMPLETED。
+         */
+        get: operations["getTaskResult"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/{taskId}/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 查看任务导出记录
+         * @description 仅任务参与者可查看该任务的导出记录元数据（导出人、时间、格式、文件名、指南版本与
+         *     状态）；管理员通过任务管理列表查看摘要，不调用本接口。记录不包含文件内容。
+         */
+        get: operations["listTaskExports"];
+        put?: never;
+        /**
+         * 发起异步导出
+         * @description Spec 012 的导出创建接口。仅已完成任务的参与者可调用；请求随即返回 pending 状态，
+         *     后台生成产物。格式仅 PNG/JPG/SVG/XLSX/JSON；XML/CSV 等返回 422。图片格式必须携带
+         *     同任务、同格式、同一参与者、未过期且未被使用的 diagramUploadId；数据格式由服务端
+         *     从最终裁定快照生成。fileName 为可选基础名，非法字符/路径返回 422，最终扩展名由
+         *     服务端补齐。requestId 5 分钟内幂等，重放不重复创建导出或消费上传。
+         */
+        post: operations["createExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exports/{exportId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 查询导出进度与记录
+         * @description 仅任务参与者可查询；返回状态（pending/running/completed/failed）、进度 0–100、
+         *     文件名、指南版本、导出人与时间。管理员不能调用本接口。失败原因不包含内部堆栈或
+         *     服务器路径。
+         */
+        get: operations["getExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exports/{exportId}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 下载已完成导出产物
+         * @description 仅任务参与者可下载；管理员与非参与者 403。未完成/无产物返回 409 EXPORT_NOT_READY，
+         *     失败返回 409 EXPORT_FAILED。产物按导出记录的文件名返回，下载路径不暴露服务器存储路径。
+         */
+        get: operations["downloadExport"];
         put?: never;
         post?: never;
         delete?: never;
@@ -833,6 +1132,8 @@ export interface components {
             stage?: components["schemas"]["AnnotationStage"] | null;
             /** @description 可进入的标注/裁定入口对应的文书 ULID；结果、导出或不可用入口为空 */
             docId?: string | null;
+            /** @description 裁定中/批注入口对应的裁定记录 ULID；无当前裁定记录时为空 */
+            adjudicationId?: string | null;
         };
         MyTaskItem: {
             id: string;
@@ -892,7 +1193,7 @@ export interface components {
             pageSize: number;
         };
         /**
-         * @description 标注阶段；阶段 1 当前只实现 cutting，element/relation 在 008/009 扩展
+         * @description 标注阶段：切割、要素或关系
          * @enum {string}
          */
         AnnotationStage: "cutting" | "element" | "relation";
@@ -1080,8 +1381,448 @@ export interface components {
             /** @description 所有成功提交学生个人正确率的算术平均值；无提交时为 null */
             averageScore: number | null;
         };
+        /**
+         * @description 指南 v1.2 一级标签
+         * @enum {string}
+         */
+        AnnotationPrimaryTag: "IS" | "AS" | "SS" | "JG" | "JD" | "Non-O" | "GM" | "SM" | "GF" | "SF";
+        /**
+         * @description 指南 v1.2 二级子类型；仅 GM/SM 使用
+         * @enum {string}
+         */
+        AnnotationSubType: "GM-L" | "GM-I" | "GM-U" | "GM-M" | "GM-O" | "SM" | "SM-C";
+        StageCuttingUnit: {
+            /** @description 统一切割单元稳定标识 */
+            key: string;
+            seq: number;
+            start: number;
+            end: number;
+        };
+        StageElement: {
+            key: string;
+            seq: number;
+            start: number;
+            end: number;
+            primaryTag?: components["schemas"]["AnnotationPrimaryTag"] | null;
+            subType?: components["schemas"]["AnnotationSubType"] | null;
+        };
+        ElementAssignmentInput: {
+            key: string;
+            primaryTag?: components["schemas"]["AnnotationPrimaryTag"] | null;
+            subType?: components["schemas"]["AnnotationSubType"] | null;
+        };
+        ElementAssignment: {
+            key: string;
+            primaryTag: components["schemas"]["AnnotationPrimaryTag"];
+            subType?: components["schemas"]["AnnotationSubType"] | null;
+        };
+        AnnotationRelation: {
+            key: string;
+            /** @enum {string} */
+            kind: "S" | "A" | "J" | "M" | "I";
+            operands: components["schemas"]["RelationOperand"][];
+        };
+        ElementDraftRequest: {
+            elements: components["schemas"]["ElementAssignmentInput"][];
+        };
+        ElementSubmitRequest: {
+            requestId: components["schemas"]["RequestId"];
+            elements: components["schemas"]["ElementAssignment"][];
+        };
+        ElementDraftView: {
+            elements: components["schemas"]["ElementAssignmentInput"][];
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        AnnotationElementVersion: {
+            id: string;
+            /** Format: date-time */
+            submittedAt: string;
+            elements: components["schemas"]["ElementAssignment"][];
+        };
+        ElementAnnotationMineResponse: {
+            taskId: string;
+            docId: string;
+            stage: components["schemas"]["AnnotationStage"];
+            stageStatus: components["schemas"]["AnnotationStageStatus"];
+            locked: boolean;
+            writable: boolean;
+            document: components["schemas"]["WorkbenchDocument"];
+            elements: components["schemas"]["StageElement"][];
+            draft: components["schemas"]["ElementDraftView"] | null;
+            currentVersion: components["schemas"]["AnnotationElementVersion"] | null;
+        };
+        RelationDraftRequest: {
+            relations: components["schemas"]["AnnotationRelation"][];
+            layout?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        RelationSubmitRequest: {
+            requestId: components["schemas"]["RequestId"];
+            relations: components["schemas"]["AnnotationRelation"][];
+            layout?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        RelationDraftView: {
+            relations: components["schemas"]["AnnotationRelation"][];
+            layout?: {
+                [key: string]: unknown;
+            } | null;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        AnnotationRelationVersion: {
+            id: string;
+            /** Format: date-time */
+            submittedAt: string;
+            relations: components["schemas"]["AnnotationRelation"][];
+            layout?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        RelationAnnotationMineResponse: {
+            taskId: string;
+            docId: string;
+            stage: components["schemas"]["AnnotationStage"];
+            stageStatus: components["schemas"]["AnnotationStageStatus"];
+            locked: boolean;
+            writable: boolean;
+            document: components["schemas"]["WorkbenchDocument"];
+            elements: components["schemas"]["StageElement"][];
+            draft: components["schemas"]["RelationDraftView"] | null;
+            currentVersion: components["schemas"]["AnnotationRelationVersion"] | null;
+        };
+        SourceMapping: {
+            /** @description unit:<key>、element:<key> 或 relation:<key> */
+            objectRef: string;
+            /**
+             * @description 沿基底/继承上一阶段、来自其他提交版本、裁定者手工编辑
+             * @enum {string}
+             */
+            sourceType: "inherited" | "version" | "adjudicator";
+            sourceVersionId?: string | null;
+        };
+        AdjudicationCuttingUnit: {
+            start: number;
+            end: number;
+        };
+        AdjudicationResult: {
+            units?: components["schemas"]["AdjudicationCuttingUnit"][] | null;
+            elements?: components["schemas"]["ElementAssignmentInput"][] | null;
+            relations?: components["schemas"]["AnnotationRelation"][] | null;
+            layout?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        AdjudicationResultRequest: {
+            units?: components["schemas"]["CuttingUnit"][];
+            elements?: components["schemas"]["ElementAssignmentInput"][];
+            relations?: components["schemas"]["AnnotationRelation"][];
+            layout?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        AdjudicationDraftRequest: {
+            result: components["schemas"]["AdjudicationResultRequest"];
+            /** @description 逐项选择状态（服务端原样保存，用于恢复） */
+            selections?: {
+                [key: string]: unknown;
+            }[] | null;
+            /** @description 手动编辑记录（服务端原样保存，用于恢复/审计） */
+            edits?: {
+                [key: string]: unknown;
+            }[] | null;
+        };
+        AdjudicationStartRequest: {
+            taskId: string;
+            docId: string;
+            stage: components["schemas"]["AnnotationStage"];
+            requestId: components["schemas"]["RequestId"];
+            baseVersionId?: string | null;
+        };
+        AdjudicationConfirmRequest: {
+            requestId: components["schemas"]["RequestId"];
+        };
+        AdjudicationSubmission: {
+            versionId: string;
+            authorId: string;
+            authorName: string;
+            /** Format: date-time */
+            submittedAt: string;
+            stage: components["schemas"]["AnnotationStage"];
+            units?: components["schemas"]["StageCuttingUnit"][] | null;
+            elements?: components["schemas"]["ElementAssignment"][] | null;
+            relations?: components["schemas"]["AnnotationRelation"][] | null;
+            layout?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        PairwiseConsistency: {
+            leftVersionId: string;
+            rightVersionId: string;
+            score: number;
+        };
+        ConsistencySummary: {
+            submissionCount: number;
+            pairwise: components["schemas"]["PairwiseConsistency"][];
+            minimum?: number | null;
+            average?: number | null;
+            cuttingThresholdMet?: boolean | null;
+        };
+        CuttingBoundaryDiff: {
+            /** @example boundary:3 */
+            id: string;
+            position: number;
+            versionIdsWith: string[];
+            versionIdsWithout: string[];
+        };
+        ElementDiffOption: {
+            primaryTag?: components["schemas"]["AnnotationPrimaryTag"] | null;
+            subType?: components["schemas"]["AnnotationSubType"] | null;
+            versionIds: string[];
+        };
+        ElementDiff: {
+            /** @example element:01J... */
+            id: string;
+            key: string;
+            seq: number;
+            options: components["schemas"]["ElementDiffOption"][];
+        };
+        RelationDiff: {
+            /** @example relation:1 */
+            id: string;
+            normalizedExpression: string;
+            versionIds: string[];
+        };
+        AdjudicationPending: {
+            taskId: string;
+            docId: string;
+            stage: components["schemas"]["AnnotationStage"];
+            stageStatus: components["schemas"]["AnnotationStageStatus"];
+            activeAdjudicationId?: string | null;
+            defaultBaseVersionId?: string | null;
+            submissions: components["schemas"]["AdjudicationSubmission"][];
+            consistency: components["schemas"]["ConsistencySummary"];
+            cuttingBoundaryDiffs: components["schemas"]["CuttingBoundaryDiff"][];
+            elementDiffs: components["schemas"]["ElementDiff"][];
+            relationDiffs: components["schemas"]["RelationDiff"][];
+        };
+        /** @enum {string} */
+        AdjudicationStatus: "draft" | "confirmed" | "rejected" | "cancelled";
+        AdjudicationActionResponse: {
+            adjudicationId: string;
+            /** @enum {string} */
+            status: "draft" | "rejected" | "cancelled";
+            stageStatus: components["schemas"]["AnnotationStageStatus"];
+            /** Format: date-time */
+            finishedAt?: string | null;
+            transferredExpertId?: string | null;
+            /** Format: date-time */
+            transferredAt?: string | null;
+            commentIds: string[];
+        };
+        AdjudicationConfirmResponse: {
+            adjudicationId: string;
+            adjudicationVersionId: string;
+            /** @enum {string} */
+            status: "confirmed";
+            /** @enum {string} */
+            nextStage: "element" | "relation" | "completed";
+            /** Format: date-time */
+            confirmedAt: string;
+        };
+        AdjudicationCommentRequest: {
+            /** @enum {string} */
+            targetType: "version" | "diffItem" | "element" | "relation" | "unit";
+            targetRef: string;
+            text: string;
+        };
+        AdjudicationRejectRequest: {
+            comments?: components["schemas"]["AdjudicationCommentRequest"][];
+        };
+        AdjudicationTransferRequest: {
+            expertId: string;
+        };
+        AdjudicationComment: {
+            id: string;
+            /** @enum {string} */
+            targetType: "version" | "diffItem" | "element" | "relation" | "unit";
+            targetRef: string;
+            text: string;
+            authorId: string;
+            authorName: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        AdjudicationCommentsResponse: {
+            adjudicationId: string;
+            comments: components["schemas"]["AdjudicationComment"][];
+        };
+        StageSnapshot: {
+            stage: components["schemas"]["AnnotationStage"];
+            cuttingUnits: components["schemas"]["StageCuttingUnit"][];
+            elements: components["schemas"]["StageElement"][];
+            relations: components["schemas"]["AnnotationRelation"][];
+            layout: {
+                [key: string]: unknown;
+            } | null;
+        };
+        AdjudicationDetail: {
+            id: string;
+            taskId: string;
+            docId: string;
+            stage: components["schemas"]["AnnotationStage"];
+            status: components["schemas"]["AdjudicationStatus"];
+            stageStatus: components["schemas"]["AnnotationStageStatus"];
+            baseVersionId: string;
+            adjudicatorId: string;
+            adjudicatorName: string;
+            transferredExpertId?: string | null;
+            transferredExpertName?: string | null;
+            /** Format: date-time */
+            transferredAt?: string | null;
+            /** Format: date-time */
+            startedAt?: string | null;
+            /** Format: date-time */
+            finishedAt?: string | null;
+            /** Format: date-time */
+            confirmedAt?: string | null;
+            submissions: components["schemas"]["AdjudicationSubmission"][];
+            consistency: components["schemas"]["ConsistencySummary"];
+            cuttingBoundaryDiffs: components["schemas"]["CuttingBoundaryDiff"][];
+            elementDiffs: components["schemas"]["ElementDiff"][];
+            relationDiffs: components["schemas"]["RelationDiff"][];
+            result?: components["schemas"]["AdjudicationResult"] | null;
+            selections?: {
+                [key: string]: unknown;
+            }[] | null;
+            edits?: {
+                [key: string]: unknown;
+            }[] | null;
+            preview?: components["schemas"]["StageSnapshot"] | null;
+            sourceMappings: components["schemas"]["SourceMapping"][];
+        };
+        GuideVersion: {
+            id: string;
+            name: string;
+            version: string;
+        };
+        DocumentResult: {
+            docId: string;
+            name: string;
+            fullText: string;
+            reasoningStart: number;
+            reasoningEnd: number;
+            finalAdjudicationVersionId: string;
+            /** Format: date-time */
+            confirmedAt: string;
+            cuttingUnits: components["schemas"]["StageCuttingUnit"][];
+            elements: components["schemas"]["StageElement"][];
+            relations: components["schemas"]["AnnotationRelation"][];
+            layout: {
+                [key: string]: unknown;
+            } | null;
+            sourceMappings: components["schemas"]["SourceMapping"][];
+        };
+        TaskResult: {
+            taskId: string;
+            taskName: string;
+            status: components["schemas"]["TaskStatus"];
+            /** Format: date-time */
+            completedAt: string | null;
+            guide: components["schemas"]["GuideVersion"];
+            documents: components["schemas"]["DocumentResult"][];
+        };
+        /** @enum {string} */
+        ExportFormat: "PNG" | "JPG" | "SVG" | "XLSX" | "JSON";
+        /** @enum {string} */
+        ExportStatus: "pending" | "running" | "completed" | "failed";
+        ExportRecord: {
+            id: string;
+            taskId: string;
+            format: components["schemas"]["ExportFormat"];
+            status: components["schemas"]["ExportStatus"];
+            progress: number;
+            fileName: string;
+            guideVersion?: string | null;
+            requestedBy: string;
+            requestedByName: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            startedAt?: string | null;
+            /** Format: date-time */
+            completedAt?: string | null;
+            failureReason?: string | null;
+            downloadable: boolean;
+        };
+        CreateExportRequest: {
+            format: components["schemas"]["ExportFormat"];
+            /** @description 自定义基础文件名（不含路径）；服务端校验非法字符并补齐最终扩展名 */
+            fileName?: string | null;
+            requestId: components["schemas"]["RequestId"];
+            /** @description 图片格式必填；数据格式忽略。须为同任务、同格式、同参与者且未过期未消费的上传批次 */
+            diagramUploadId?: string | null;
+        };
     };
-    responses: never;
+    responses: {
+        /** @description 未认证（UNAUTHENTICATED） */
+        Unauthorized: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ApiError"];
+            };
+        };
+        /** @description 无权限（FORBIDDEN） */
+        Forbidden: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ApiError"];
+            };
+        };
+        /** @description 资源不存在（NOT_FOUND） */
+        NotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ApiError"];
+            };
+        };
+        /** @description 字段、文件名、目标归属或请求状态非法（VALIDATION_FAILED） */
+        ValidationFailed: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ApiError"];
+            };
+        };
+        /** @description 阶段/记录状态不匹配、锁定或已确认（STAGE_LOCKED / STAGE_MISMATCH / ALREADY_CONFIRMED / EXPORT_NOT_READY 等，以 code 为准） */
+        StageConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ApiError"];
+            };
+        };
+        /** @description 任务尚未完成（TASK_NOT_COMPLETED） */
+        TaskNotCompleted: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ApiError"];
+            };
+        };
+    };
     parameters: never;
     requestBodies: never;
     headers: never;
@@ -1738,13 +2479,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description 本人标注状态 */
+            /** @description 本人标注状态（按 stage 区分结构） */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AnnotationMineResponse"];
+                    "application/json": components["schemas"]["AnnotationMineResponse"] | components["schemas"]["ElementAnnotationMineResponse"] | components["schemas"]["RelationAnnotationMineResponse"];
                 };
             };
             /** @description 未认证（UNAUTHENTICATED） */
@@ -1798,17 +2539,17 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CuttingDraftRequest"];
+                "application/json": components["schemas"]["CuttingDraftRequest"] | components["schemas"]["ElementDraftRequest"] | components["schemas"]["RelationDraftRequest"];
             };
         };
         responses: {
-            /** @description 草稿已保存 */
+            /** @description 草稿已保存（按 stage 区分结构） */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AnnotationDraftView"];
+                    "application/json": components["schemas"]["AnnotationDraftView"] | components["schemas"]["ElementDraftView"] | components["schemas"]["RelationDraftView"];
                 };
             };
             /** @description 未认证（UNAUTHENTICATED） */
@@ -1871,7 +2612,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CuttingSubmitRequest"];
+                "application/json": components["schemas"]["CuttingSubmitRequest"] | components["schemas"]["ElementSubmitRequest"] | components["schemas"]["RelationSubmitRequest"];
             };
         };
         responses: {
@@ -2413,6 +3154,396 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
+        };
+    };
+    getPendingAdjudication: {
+        parameters: {
+            query: {
+                taskId: string;
+                docId: string;
+                stage: components["schemas"]["AnnotationStage"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 待裁定查看结果 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdjudicationPending"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StageConflict"];
+        };
+    };
+    startAdjudication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdjudicationStartRequest"];
+            };
+        };
+        responses: {
+            /** @description 裁定草稿已创建，阶段进入 adjudicating */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdjudicationDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StageConflict"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    getAdjudication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                adjudicationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 裁定工作台读取结果 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdjudicationDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    saveAdjudicationDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                adjudicationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdjudicationDraftRequest"];
+            };
+        };
+        responses: {
+            /** @description 草稿已保存 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdjudicationDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StageConflict"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    confirmAdjudication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                adjudicationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdjudicationConfirmRequest"];
+            };
+        };
+        responses: {
+            /** @description 已确认并推进阶段 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdjudicationConfirmResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StageConflict"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    rejectAdjudication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                adjudicationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AdjudicationRejectRequest"];
+            };
+        };
+        responses: {
+            /** @description 已打回 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdjudicationActionResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StageConflict"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    cancelAdjudication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                adjudicationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 已取消 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdjudicationActionResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StageConflict"];
+        };
+    };
+    transferAdjudicationToExpert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                adjudicationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdjudicationTransferRequest"];
+            };
+        };
+        responses: {
+            /** @description 已移交 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdjudicationActionResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StageConflict"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    listAdjudicationComments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                adjudicationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 批注列表 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdjudicationCommentsResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getTaskResult: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 任务最终结果（全部文书） */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["TaskNotCompleted"];
+        };
+    };
+    listTaskExports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 导出记录列表（最新在前） */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportRecord"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateExportRequest"];
+            };
+        };
+        responses: {
+            /** @description 导出任务已创建，状态为 pending */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportRecord"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["TaskNotCompleted"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    getExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exportId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 导出记录与进度 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportRecord"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    downloadExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exportId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 导出文件内容 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StageConflict"];
         };
     };
 }
