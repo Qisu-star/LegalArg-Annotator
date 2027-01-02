@@ -26,7 +26,7 @@
 6. 010/011 裁定工作台与批注页（待裁定对比/差异高亮/开始/逐项拼装/整份采纳/保存/确认/打回批注/取消/移交/专家视图、来源映射、状态与错误）。✅
 7. MyTasks 路由接线、结果页图示与自动导出、指南版本展示修复、批注页 Pn 目标映射。✅
 8. 自动化门禁、真实 MySQL + 后端 + API 模式前端 + 无头 Edge 端到端验收与截图走查。✅
-9. 更新 Spec 008–016 验收记录/状态、README、计划与日志；建 PR（含 dsh badge）。进行中
+9. 更新 Spec 008–016 验收记录/状态、README、计划与日志；建 PR（含 dsh badge）。✅ PR #24：<https://github.com/Qisu-star/LegalArg-Annotator/pull/24>（CLEAN / MERGEABLE，50 files，+15424/-143）
 
 ## 测试计划与结果
 
