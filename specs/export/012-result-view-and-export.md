@@ -78,9 +78,9 @@
 | AC-02 | API / Contract Test  | 对未完成任务请求结果/导出，检查 `409 TASK_NOT_COMPLETED`               | 真实 HTTP：进行中任务 GET result 与 POST exports 均 409 `TASK_NOT_COMPLETED`；前端 TaskResultView 单测覆盖未完成空态。 |
 | AC-03 | API / Contract Test  | 非参与者、管理员、匿名分别调用结果/导出/查询/下载                      | 真实 HTTP：非参与者与管理员 result/export 403；管理员导出记录/下载 403；匿名由既有认证配置覆盖，未单独真实 HTTP 复测。 |
 | AC-04 | API / Contract Test  | 请求各支持格式与 XML/CSV，检查成功与 `422`                             | 真实 HTTP：JSON/XLSX/PNG 导出成功；XML 返回 422；JPG/SVG 与 CSV 的专门真实 HTTP 未逐项执行；ExportNamingTest 验证五种格式枚举与扩展名。 |
-| AC-05 | API / 异步测试       | 发起导出并轮询进度/失败/完成；重放同一 requestId                        | 真实 HTTP：创建后返回 pending，后台完成至 progress=100，可下载；同 requestId 重放返回同一 export id；失败重试与进度中间值未单独真实复测，失败状态与可读错误实现位于异步 worker，但未单独测试。 |
+| AC-05 | API / 异步测试       | 发起导出并轮询进度/失败/完成；重放同一 requestId                        | 真实 HTTP：创建后返回 pending，后台完成至 progress=100，可下载；同 requestId 重放返回同一 export id；失败重试与进度中间值未单独真实复测；ExportWorkerTest 覆盖后台失败状态与安全提示（不暴露异常路径），HTTP 真实失败未执行。 |
 | AC-06 | API / 文件内容检查   | 解析导出的 XLSX/JSON/图示，与最终裁定版本比对                            | 真实 HTTP + 测试：JSON 含全文、索引、标签、表达式、来源与指南版本；XLSX 非空 Office ZIP，ExportContentBuilderTest 解析五个工作表；PNG 保持签名；多文件 ZIP 由单测覆盖；图示内容由前端渲染，待 A 的 013 最终验收。 |
-| AC-07 | API / 文件检查       | 自定义文件名导出并读取记录字段                                          | 真实 HTTP：自定义基础名导出后最终文件名带格式扩展名，导出记录包含导出人、时间、格式、文件名、指南版本与状态；非法文件名字符由 ExportNamingTest 覆盖，未单独真实 HTTP 复测。 |
+| AC-07 | API / 文件检查       | 自定义文件名导出并读取记录字段                                          | 真实 HTTP：自定义基础名导出后最终文件名带格式扩展名，导出记录包含导出人、时间、格式、文件名、指南版本与状态；非法文件名字符由 ExportNamingTest 覆盖，ExportStorageTest 验证绝对路径/越界相对路径被拒绝，未单独真实 HTTP 复测。 |
 | AC-08 | API + 组件测试       | 导出后尝试修改/删除，检查提示、无入口与数据不变                         | 页面显示“导出后不可再编辑”，结果页无编辑/删除入口；后端不提供任务/导出记录删除与最终裁定修改接口；导出创建只读最终快照；未做真实浏览器“导出后”交互回归。 |
 | AC-09 | API / 权限测试       | 参与者/非参与者/管理员查询导出记录，检查范围与字段                       | 真实 HTTP：管理员任务列表返回导出摘要且无 documents/下载地址；管理员和非参与者不能访问记录/下载；参与者结果页通过参与者导出列表与管理员摘要单测覆盖记录查看；非参与者/管理员返回 403 的控制由 ExportAccessGuard 统一实现。 |
 | AC-10 | API / 单元测试       | 校验导出对象字符区间还原原文与来源映射逐项对应                          | 真实 HTTP：最终结果含 16 项来源映射（继承/来源版本/裁定者编辑），导出 JSON 保留映射与字符索引；TaskResultView 按索引切片展示原文，ExportContentBuilderTest 断言 Excel 行值与来源；关系阶段 DB 抽查 adopted/rejected。 |
@@ -89,6 +89,6 @@
 
 ## 验收记录
 
-- 仓库门禁（阶段 3 B）：`mvn test` 204 tests 通过；`pnpm test` 24 files / 117 tests 通过；`pnpm typecheck`、`pnpm build` 通过。真实 MySQL 8 + Flyway V1–V9 与 HTTP 核心流程（59 项断言）通过；证据见 2027-01-02 的 B 阶段 3 日志。
+- 仓库门禁（阶段 3 B）：`mvn test` 210 tests 通过；`pnpm test` 24 files / 117 tests 通过；`pnpm typecheck`、`pnpm build` 通过。真实 MySQL 8 + Flyway V1–V9 与 HTTP 核心流程（59 项断言）通过；后端单测另覆盖异步 worker 失败安全提示、成功导出后的上传目录清理与存储路径越界拒绝（ExportWorkerTest/ExportStorageTest）；证据见 2027-01-02 的 B 阶段 3 日志。
 - 人工验收：未完成；A 的 013 图示渲染与结果/导出 UI 模板尚未合入。B 已实现 `TaskResultView` 并按现有共享页面语言接入 result/export 入口；实现补充了参与者导出记录列表 operation `GET /tasks/{taskId}/exports`（不在 Spec 012 原 operation 列表），需团队评审。
 - 已知限制：图片导出页面目前通过上传 013 渲染产物桥接，未在服务端重绘；真实失败导出/重试、多文件 ZIP、跨任务与过期上传、未完成任务上传及匿名拒绝未单独在真实 HTTP 复测；A 的 013 自动渲染和最终页面验收仍未完成。

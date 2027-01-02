@@ -13,7 +13,7 @@
   - 迁移迭代：V7/V8 在本地校验期间调整过跨模块外键口径（按计划不新增模块间物理外键），之后在空库重新执行 Flyway 确认 V1–V9 均通过；这些迁移尚未合入 main。
   - 验收证据：Spec 008–012 的验证映射与验收记录已按实际执行情况回填（未执行的前端/并发项保留说明，不把 Spec 状态改为已验收）。
 - 验证：
-  - 后端：`mvn test`（工作区 `.m2repo`，JBR 21，`-DargLine=-Djdk.attach.allowAttachSelf=true -Dnet.bytebuddy.experimental=true`）→ **204 tests, 0 failures, 0 errors**；新增 `ElementValidatorTest`、`AdjudicationRulesTest`、`AdjudicationAssemblerTest`、`ExportNamingTest`、`ExportContentBuilderTest`、`SharedAnnotationRuleVectorsTest` 及 005 入口状态测试等。
+  - 后端：`mvn test`（工作区 `.m2repo`，JBR 21，`-DargLine=-Djdk.attach.allowAttachSelf=true -Dnet.bytebuddy.experimental=true`）→ **210 tests, 0 failures, 0 errors**；新增 `ElementValidatorTest`、`AdjudicationRulesTest`、`AdjudicationAssemblerTest`、`ExportNamingTest`、`ExportContentBuilderTest`、`ExportWorkerTest`、`ExportStorageTest`、`SharedAnnotationRuleVectorsTest` 及 005 入口状态测试等。
   - 前端：`pnpm test` → **24 files / 117 tests 通过**；`pnpm typecheck`、`pnpm build` 通过（本机 Node 24 需 `NODE_OPTIONS=--no-experimental-webstorage`）。
   - 真实 MySQL 8：从空库应用 V1–V9；真实 HTTP 核心流程 **59 项断言通过**（008→009→010 三阶段、0.857 F1、来源映射三类、结果、JSON/XLSX/PNG 导出、幂等、权限、管理员导出摘要；另实测参与者导出记录列表返回 3 条），边界流程 **35 项断言通过**（0.80 F1 确认返回 422 `CONSISTENCY_NOT_QUALIFIED`、无效批注 422 且状态不变、合法打回三类批注、重提/取消/移交、原裁定者写 403、专家确认、批注可见性回收、专家结束后原裁定者恢复 pending 视图）；另实测 element 锁定后提交 409、非裁定者 pending 403、重复开始 409、`ALREADY_CONFIRMED` 错误详情以及确认后保存/取消 409。
   - 真实数据库抽查：task1 关系阶段两名标注员的当前版本状态分别为 `rejected`/`adopted`，符合“其余参与版本 rejected”的口径。
