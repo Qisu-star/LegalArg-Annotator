@@ -1,0 +1,12 @@
+{
+  "name": "legalarg-annotator",
+  "private": true,
+  "version": "0.0.0",
+  "description": "LegalArg-Annotator 本地开发入口：pnpm dev 并发启动 MySQL、后端与前端",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:db": "docker compose up -d",
+    "dev:api": "cd backend && mvn spring-boot:run",
+    "dev:web": "cd frontend && pnpm dev"
+  }
+}
