@@ -77,15 +77,16 @@
 | AC-01 | API / Contract Test  | 完成任务的参与者请求结果，检查最终数据字段与不含原始提交/草稿           | B 真实 HTTP：参与者 GET result 返回 200，含指南版本、切割/要素/关系、布局与来源映射，不含 submissions/draft；A 终验：`TaskResultView.spec.ts` 与真实浏览器结果页展示最终对象（3 切割单元/3 要素/2 关系）、8 项来源映射与冻结提示；最终关系表达式保留录入顺序并显示规范化文本替代。 |
 | AC-02 | API / Contract Test  | 对未完成任务请求结果/导出，检查 `409 TASK_NOT_COMPLETED`               | 真实 HTTP：进行中任务 GET result 与 POST exports 均 409 `TASK_NOT_COMPLETED`；两文书任务第一份完成后 result 仍 409；前端 TaskResultView 单测覆盖未完成空态。 |
 | AC-03 | API / Contract Test  | 非参与者、管理员、匿名分别调用结果/导出/查询/下载                      | 真实 HTTP：非参与者与管理员 result/export 403；管理员导出记录/下载 403；匿名由既有认证配置覆盖，未单独真实 HTTP 复测。 |
-| AC-04 | API / Contract Test  | 请求各支持格式与 XML/CSV，检查成功与 `422`                             | 真实 HTTP：JSON/XLSX/PNG 导出成功；XML 返回 422；JPG/SVG 与 CSV 的专门真实 HTTP 未逐项执行；ExportNamingTest 验证五种格式枚举与扩展名。 |
-| AC-05 | API / 异步测试       | 发起导出并轮询进度/失败/完成；重放同一 requestId                        | 真实 HTTP：创建后返回 pending，后台完成至 progress=100，可下载；同 requestId 重放返回同一 export id；失败重试与进度中间值未单独真实复测；ExportWorkerTest 覆盖后台失败状态与安全提示（不暴露异常路径），HTTP 真实失败未执行。 |
+| AC-04 | API / Contract Test  | 请求各支持格式与 XML/CSV，检查成功与 `422`                             | 真实 HTTP：JSON/XLSX/PNG/JPG/SVG 五种格式导出成功（JPG/SVG 验证签名、MIME 与扩展名）；XML 导出返回 422；CSV 未单独真实 HTTP 复测；ExportNamingTest 验证五种格式枚举与扩展名。 |
+| AC-05 | API / 异步测试       | 发起导出并轮询进度/失败/完成；重放同一 requestId                        | 真实 HTTP：创建后返回 pending，后台完成至 progress=100，可下载；同 requestId 重放返回同一 export id；删除暂存上传文件触发导出 failed、失败原因不泄漏路径、下载 409；重新上传后重试 completed；进度中间值未单独采样；ExportWorkerTest 覆盖失败状态与安全提示。 |
+| AC-06 | API / 文件内容检查   | 解析导出的 XLSX/JSON/图示，与最终裁定版本比对                            | 真实 HTTP + 测试：JSON 含全文、索引、标签、表达式、来源与指南版本，两文书任务导出含两份文书；XLSX 非空 Office ZIP，ExportContentBuilderTest 解析五个工作表；PNG 保持签名；多 PNG 导出 ZIP 且真实 HTTP 验证含 2 个条目；图示内容由前端渲染，待 A 的 013 最终验收。 |
 | AC-06 | API / 文件内容检查   | 解析导出的 XLSX/JSON/图示，与最终裁定版本比对                            | B 真实 HTTP + 测试：JSON/XLSX 内容与多文书导出通过；A 终验：真实浏览器结果页将当前最终裁定版本由 X6 图示自动渲染并上传后导出——下载 SVG 5,177 字节（`<svg wid…`）、PNG 11,775 字节（PNG 签名 `89504e47…`）、JPG 3,716 字节（JPEG 签名 `ffd8ff…`）均成功；XLSX 7,109 字节（Office ZIP `504b…`）、JSON 4,148 字节（含 `taskId`/`taskName`/`documents`）下载成功；图示节点数与关系文本替代与结果一致。多文书 ZIP 仍由单测覆盖，未在真实浏览器构造多文书导出。 |
 | AC-07 | API / 文件检查       | 自定义文件名导出并读取记录字段                                          | 真实 HTTP：自定义基础名导出后最终文件名带格式扩展名，导出记录包含导出人、时间、格式、文件名、指南版本与状态；非法文件名字符由 ExportNamingTest 覆盖，ExportStorageTest 验证绝对路径/越界相对路径被拒绝，未单独真实 HTTP 复测。 |
 | AC-08 | API + 组件测试       | 导出后尝试修改/删除，检查提示、无入口与数据不变                         | 页面显示“导出后不可再编辑”，结果页无编辑/删除入口；后端不提供任务/导出记录删除与最终裁定修改接口；A 终验：真实浏览器完成 SVG/PNG/JPG/XLSX/JSON 导出后结果页仍只读、无编辑/删除入口，导出创建只读最终快照（B 真实 HTTP 重导不改变最终数据）。 |
 | AC-09 | API / 权限测试       | 参与者/非参与者/管理员查询导出记录，检查范围与字段                       | 真实 HTTP：管理员任务列表返回导出摘要且无 documents/下载地址；管理员和非参与者不能访问记录/下载；参与者结果页通过参与者导出列表与管理员摘要单测覆盖记录查看；非参与者/管理员返回 403 的控制由 ExportAccessGuard 统一实现。 |
 | AC-10 | API / 单元测试       | 校验导出对象字符区间还原原文与来源映射逐项对应                          | 真实 HTTP：最终结果含 16 项来源映射（继承/来源版本/裁定者编辑），导出 JSON 保留映射与字符索引；TaskResultView 按索引切片展示原文，ExportContentBuilderTest 断言 Excel 行值与来源；关系阶段 DB 抽查 adopted/rejected。 |
 | AC-11 | 组件测试             | 模拟四态与导出进度，检查显示与键盘操作                                  | `TaskResultView.spec.ts` 10 个单测覆盖加载、成功、未完成、错误+重试、多文书展示、数据导出、自动渲染图示上传与渲染失败错误；进度使用原生 progressbar；真实浏览器结果页四态/导出进度完成刷新与只读无编辑回归通过；**完整读屏/键盘人工走查未执行**。 |
-| AC-12 | API / Contract Test  | 完成任务的参与者上传图示并携 `diagramUploadId` 导出；构造异常上传       | 真实 HTTP：PNG 上传 201，PNG 导出成功并可下载；管理员/非参与者上传 403；非法格式、PNG 伪装 JPG、无效 PNG、空文件、缺文件、缺格式 422；格式不匹配、复用已消费上传 422；未完成任务上传 409；DB 抽查失败请求未落库；跨任务、过期上传与匿名 401 未单独复测。 |
+| AC-12 | API / Contract Test  | 完成任务的参与者上传图示并携 `diagramUploadId` 导出；构造异常上传       | 真实 HTTP：PNG/JPG/SVG 上传 201 并导出成功；管理员/非参与者上传 403、匿名上传 401；非法格式、PNG 伪装 JPG、无效 PNG、空文件、缺文件、缺格式 422；格式不匹配、复用已消费上传 422；未完成任务上传 409；过期上传 422、清理且无导出记录；跨任务上传 422 且不消费原任务上传；DB 抽查失败请求未落库。 |
 
 ## 验收记录
 
