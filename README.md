@@ -76,6 +76,17 @@ logs/         开发日志（每个完成单元一个独立文件）
    默认 `VITE_API_BASE_URL=http://localhost:8080/api`；前端开发服务器默认 `http://localhost:5173`。  
    Vite 从仓库根目录的 `.env` 读取 `VITE_*` 变量；只改数据库密码不影响前端。
 
+### 一键启动（可选，原分别启动步骤保留）
+
+完成 `.env` 后，在仓库根目录执行：
+
+```powershell
+pnpm dev
+# 或 npm run dev
+```
+
+`pnpm dev` 会依次启动 MySQL 容器（等待 healthy）、后端与前端，并把日志以 `[api]` / `[web]` 前缀输出在同一个终端；看到 `[dev] 后端就绪` 后打开 `http://localhost:5173`。按 `Ctrl+C` 会同时停止后端与前端，MySQL 容器保持运行（需要时执行 `docker compose stop`）。如果数据库用的是已有实例，可加 `--skip-db`：`pnpm dev --skip-db`。也可以按需单独执行 `pnpm dev:db`、`pnpm dev:api`、`pnpm dev:web`；上面步骤 1–4 的分别启动命令仍然适用。
+
 ## 首轮 UI：账号与导航（Spec 001）
 
 `frontend/` 已按 Spec 001 交付第一批 UI 模板：
