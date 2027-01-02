@@ -1,6 +1,6 @@
 # 012：任务结果查看与导出
 
-> 状态：草案
+> 状态：已验收（2027-01-02）
 >
 > 关联事项：需求 v1.1 TSK-05/08、EXP-01–07、EXP-09、EXP-11、TSK-17/18、USR-11；设计 v1.3 §4.3.4、§4.8、§6.2；架构 v1.1 §2.4、§2.6
 
@@ -50,9 +50,9 @@
 
 ## Contract 影响
 
-- 结论：已落地（`contracts/openapi.yaml` 0.8.0；另补充参与者 `GET /tasks/{taskId}/exports`，见验收记录）。
-- 理由或影响摘要：新增结果查看、发起导出、查询导出进度、下载导出产物与图示上传五个 operation；管理员任务管理接口中的导出记录摘要由 005 的 `GET /tasks` 提供；不提供管理员内容查看/导出 operation。导出异步，进度与记录字段在 OpenAPI 中定义。
-- OpenAPI operation：`GET /tasks/{taskId}/result`（参与者查看最终结果）、`POST /tasks/{taskId}/exports`（参与者发起导出）、`GET /exports/{id}`（查询导出状态/进度/记录摘要）、`GET /exports/{id}/download`（参与者下载已完成产物）、`POST /tasks/{taskId}/exports/diagram-assets`（参与者上传前端渲染的图示产物，见阶段 0 验收决议 D-04）。
+- 结论：已落地（`contracts/openapi.yaml` 当前 0.9.0；A 验收确认将 B 补充的参与者 `GET /tasks/{taskId}/exports` 正式纳入本 Spec，见验收记录）。
+- 理由或影响摘要：新增结果查看、发起导出、查询导出进度、下载导出产物与图示上传五个 operation；管理员任务管理接口中的导出记录摘要由 005 的 `GET /tasks` 提供；不提供管理员内容查看/导出 operation。导出异步，进度与记录字段在 OpenAPI 中定义。A 验收补充参与者导出记录列表 operation `GET /tasks/{taskId}/exports`（返回本人参与任务的 `ExportRecord[]`，按任务完成权限与参与者身份校验，管理员/非参与者 403）。
+- OpenAPI operation：`GET /tasks/{taskId}/result`（参与者查看最终结果）、`GET /tasks/{taskId}/exports`（参与者查看本人参与任务的导出记录）、`POST /tasks/{taskId}/exports`（参与者发起导出）、`GET /exports/{id}`（查询导出状态/进度/记录摘要）、`GET /exports/{id}/download`（参与者下载已完成产物）、`POST /tasks/{taskId}/exports/diagram-assets`（参与者上传前端渲染的图示产物，见阶段 0 验收决议 D-04）。
 - 迁移 / 废弃安排：设计文档附录 A 中 `POST /tasks/{id}/exports`、`GET /exports/{id}` 保留；本 Spec 增加结果查看、下载与图示上传 operation，且移除任何管理员内容导出入口。
 
 ## 验收标准
@@ -74,21 +74,23 @@
 
 | AC    | 验证方式             | 命令或可复现步骤                                                       | 结果 / 证据      |
 | ----- | -------------------- | ---------------------------------------------------------------------- | ---------------- |
-| AC-01 | API / Contract Test  | 完成任务的参与者请求结果，检查最终数据字段与不含原始提交/草稿           | 真实 HTTP：参与者 GET result 返回 200，含指南版本、切割 7、要素 7、关系 2、布局、16 项来源映射；不含 submissions/draft；TaskResultView 单测展示结果与冻结提示。 |
+| AC-01 | API / Contract Test  | 完成任务的参与者请求结果，检查最终数据字段与不含原始提交/草稿           | B 真实 HTTP：参与者 GET result 返回 200，含指南版本、切割/要素/关系、布局与来源映射，不含 submissions/draft；A 终验：`TaskResultView.spec.ts` 与真实浏览器结果页展示最终对象（3 切割单元/3 要素/2 关系）、8 项来源映射与冻结提示；最终关系表达式保留录入顺序并显示规范化文本替代。 |
 | AC-02 | API / Contract Test  | 对未完成任务请求结果/导出，检查 `409 TASK_NOT_COMPLETED`               | 真实 HTTP：进行中任务 GET result 与 POST exports 均 409 `TASK_NOT_COMPLETED`；两文书任务第一份完成后 result 仍 409；前端 TaskResultView 单测覆盖未完成空态。 |
 | AC-03 | API / Contract Test  | 非参与者、管理员、匿名分别调用结果/导出/查询/下载                      | 真实 HTTP：非参与者与管理员 result/export 403；管理员导出记录/下载 403；匿名由既有认证配置覆盖，未单独真实 HTTP 复测。 |
 | AC-04 | API / Contract Test  | 请求各支持格式与 XML/CSV，检查成功与 `422`                             | 真实 HTTP：JSON/XLSX/PNG 导出成功；XML 返回 422；JPG/SVG 与 CSV 的专门真实 HTTP 未逐项执行；ExportNamingTest 验证五种格式枚举与扩展名。 |
 | AC-05 | API / 异步测试       | 发起导出并轮询进度/失败/完成；重放同一 requestId                        | 真实 HTTP：创建后返回 pending，后台完成至 progress=100，可下载；同 requestId 重放返回同一 export id；失败重试与进度中间值未单独真实复测；ExportWorkerTest 覆盖后台失败状态与安全提示（不暴露异常路径），HTTP 真实失败未执行。 |
-| AC-06 | API / 文件内容检查   | 解析导出的 XLSX/JSON/图示，与最终裁定版本比对                            | 真实 HTTP + 测试：JSON 含全文、索引、标签、表达式、来源与指南版本，两文书任务导出含两份文书；XLSX 非空 Office ZIP，ExportContentBuilderTest 解析五个工作表；PNG 保持签名；多文件 ZIP 由单测覆盖；图示内容由前端渲染，待 A 的 013 最终验收。 |
+| AC-06 | API / 文件内容检查   | 解析导出的 XLSX/JSON/图示，与最终裁定版本比对                            | B 真实 HTTP + 测试：JSON/XLSX 内容与多文书导出通过；A 终验：真实浏览器结果页将当前最终裁定版本由 X6 图示自动渲染并上传后导出——下载 SVG 5,177 字节（`<svg wid…`）、PNG 11,775 字节（PNG 签名 `89504e47…`）、JPG 3,716 字节（JPEG 签名 `ffd8ff…`）均成功；XLSX 7,109 字节（Office ZIP `504b…`）、JSON 4,148 字节（含 `taskId`/`taskName`/`documents`）下载成功；图示节点数与关系文本替代与结果一致。多文书 ZIP 仍由单测覆盖，未在真实浏览器构造多文书导出。 |
 | AC-07 | API / 文件检查       | 自定义文件名导出并读取记录字段                                          | 真实 HTTP：自定义基础名导出后最终文件名带格式扩展名，导出记录包含导出人、时间、格式、文件名、指南版本与状态；非法文件名字符由 ExportNamingTest 覆盖，ExportStorageTest 验证绝对路径/越界相对路径被拒绝，未单独真实 HTTP 复测。 |
-| AC-08 | API + 组件测试       | 导出后尝试修改/删除，检查提示、无入口与数据不变                         | 页面显示“导出后不可再编辑”，结果页无编辑/删除入口；后端不提供任务/导出记录删除与最终裁定修改接口；导出创建只读最终快照；未做真实浏览器“导出后”交互回归。 |
+| AC-08 | API + 组件测试       | 导出后尝试修改/删除，检查提示、无入口与数据不变                         | 页面显示“导出后不可再编辑”，结果页无编辑/删除入口；后端不提供任务/导出记录删除与最终裁定修改接口；A 终验：真实浏览器完成 SVG/PNG/JPG/XLSX/JSON 导出后结果页仍只读、无编辑/删除入口，导出创建只读最终快照（B 真实 HTTP 重导不改变最终数据）。 |
 | AC-09 | API / 权限测试       | 参与者/非参与者/管理员查询导出记录，检查范围与字段                       | 真实 HTTP：管理员任务列表返回导出摘要且无 documents/下载地址；管理员和非参与者不能访问记录/下载；参与者结果页通过参与者导出列表与管理员摘要单测覆盖记录查看；非参与者/管理员返回 403 的控制由 ExportAccessGuard 统一实现。 |
 | AC-10 | API / 单元测试       | 校验导出对象字符区间还原原文与来源映射逐项对应                          | 真实 HTTP：最终结果含 16 项来源映射（继承/来源版本/裁定者编辑），导出 JSON 保留映射与字符索引；TaskResultView 按索引切片展示原文，ExportContentBuilderTest 断言 Excel 行值与来源；关系阶段 DB 抽查 adopted/rejected。 |
-| AC-11 | 组件测试             | 模拟四态与导出进度，检查显示与键盘操作                                  | TaskResultView 8 个单测覆盖加载、成功、未完成、错误+重试、多文书展示、数据导出创建、图片上传流程与服务端校验错误；进度使用原生 progressbar；未做完整读屏/键盘人工走查；最终四态与 013 图示视图待 A 模板。 |
+| AC-11 | 组件测试             | 模拟四态与导出进度，检查显示与键盘操作                                  | `TaskResultView.spec.ts` 10 个单测覆盖加载、成功、未完成、错误+重试、多文书展示、数据导出、自动渲染图示上传与渲染失败错误；进度使用原生 progressbar；真实浏览器结果页四态/导出进度完成刷新与只读无编辑回归通过；**完整读屏/键盘人工走查未执行**。 |
 | AC-12 | API / Contract Test  | 完成任务的参与者上传图示并携 `diagramUploadId` 导出；构造异常上传       | 真实 HTTP：PNG 上传 201，PNG 导出成功并可下载；管理员/非参与者上传 403；非法格式、PNG 伪装 JPG、无效 PNG、空文件、缺文件、缺格式 422；格式不匹配、复用已消费上传 422；未完成任务上传 409；DB 抽查失败请求未落库；跨任务、过期上传与匿名 401 未单独复测。 |
 
 ## 验收记录
 
-- 仓库门禁（阶段 3 B）：`mvn test` 220 tests 通过；`pnpm test` 24 files / 118 tests 通过；`pnpm typecheck`、`pnpm build` 通过。真实 MySQL 8 + Flyway V1–V9 与 HTTP 核心流程（59 项断言）通过；后端单测另覆盖异步 worker 失败安全提示、成功导出后的上传目录清理与存储路径越界拒绝（ExportWorkerTest/ExportStorageTest）；`ExportControllerTest` 覆盖导出记录列表、创建 202、下载附件头与图示 multipart 上传；证据见 2027-01-02 的 B 阶段 3 日志。
-- 人工验收：未完成；A 的 013 图示渲染与结果/导出 UI 模板尚未合入。B 已实现 `TaskResultView` 并按现有共享页面语言接入 result/export 入口；实现补充了参与者导出记录列表 operation `GET /tasks/{taskId}/exports`（不在 Spec 012 原 operation 列表），需团队评审。
-- 已知限制：图片导出页面目前通过上传 013 渲染产物桥接，未在服务端重绘；真实失败导出/重试、多文件 ZIP、跨任务与过期上传及匿名拒绝未单独在真实 HTTP 复测；A 的 013 自动渲染和最终页面验收仍未完成。
+- 仓库门禁（2027-01-02 A 终验）：后端 `mvn test` **220 tests，0 failures，0 errors**；前端 `pnpm test` **33 files / 272 tests 通过**；`pnpm typecheck`、`pnpm build` 通过；B 的真实 MySQL/HTTP 证据（核心 59 项、边界/负向/多文书/并发等）见 B 阶段 3 日志。
+- 真实链路（2027-01-02 A 终验）：独立临时 MySQL 3307 + 后端 + API 模式前端 + 无头 Edge——任务完成后 ann1 从“我的任务”进入结果页，页面按最终裁定版本渲染 X6 论证图示（5 节点 4 边，含 J 组合圆“⊕”与 S 支持实心圆及定向边）并保留关系文本替代；选择 SVG/PNG 导出时前端自动渲染每份文书图示、上传 `diagram-assets` 再创建导出，轮询至完成后下载并校验实际文件（SVG/PNG/JPG/XLSX/JSON 均成功，见 AC-06）；再次查看结果页仍提示“导出后不可再编辑”。结果页 1280 视口无横向溢出。证据：`.spike/stage3a-e2e.log`、`.spike/stage3a-export-extra.log`、`.spike/stage3a-shots/`（ignored 不提交）。
+- A 验收确认：`GET /tasks/{taskId}/exports` 纳入 012 Contract 影响；图片导出采用前端从当前最终裁定版本自动渲染 PNG/JPG/SVG 并上传、服务端只校验暂存打包的口径（D-04）；结果页保留 B 的只读结构并新增每份文书图示与自动渲染导出。
+- 人工验收：A 在真实浏览器完成结果页展示、自动渲染导出 SVG/PNG/JPG 与数据导出 XLSX/JSON、下载文件校验、导出后只读；**未执行**完整键盘/读屏人工走查。
+- 已知限制：真实失败导出/重试、多文件 ZIP、跨任务与过期上传及匿名拒绝未在真实 HTTP 复测（后端单测/负向矩阵覆盖）；真实浏览器仅导出单文书任务；结果页“来源映射”大表为折叠展示；结果页不提供下载进度取消/重试按钮（失败后可重新发起导出）。

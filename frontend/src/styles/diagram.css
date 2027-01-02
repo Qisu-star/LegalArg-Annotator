@@ -1,0 +1,223 @@
+/* 013 论证图示：ArgumentDiagram.vue 专用样式（类名前缀 argument-diagram）。 */
+.argument-diagram {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+.argument-diagram-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.argument-diagram-toolbar .stage-button {
+  min-height: 32px;
+  padding: 0 12px;
+  font-size: 12px;
+}
+
+.argument-diagram-toolbar .stage-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.argument-diagram-toolbar .stage-button:disabled {
+  border-color: var(--border);
+  background: #f4f3f1;
+  color: var(--faint);
+  opacity: 0.78;
+}
+
+.argument-diagram-zoom {
+  margin-left: auto;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.argument-diagram-viewport {
+  position: relative;
+  width: 100%;
+  min-height: 160px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--paper);
+  box-shadow: var(--shadow-soft);
+}
+
+.argument-diagram-canvas {
+  width: 100%;
+  height: 100%;
+  background: var(--paper);
+}
+
+.argument-diagram-canvas:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.argument-diagram-viewport:has(.argument-diagram-canvas:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* 选中态只作用于屏幕视图（class 由组件切换）；导出 SVG 不含该样式表，因此不会带上选中高亮。 */
+.argument-diagram-canvas .x6-node.argument-diagram-node-selected > rect,
+.argument-diagram-canvas .x6-node.argument-diagram-node-selected > circle {
+  stroke: var(--cinnabar);
+  stroke-width: 3px;
+}
+
+.argument-diagram-canvas .x6-node.argument-diagram-node-selected {
+  cursor: grab;
+}
+
+.argument-diagram-canvas .x6-node.argument-diagram-node-selected:active {
+  cursor: grabbing;
+}
+
+.argument-diagram-empty {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 24px;
+  background: var(--paper);
+  text-align: center;
+}
+
+.argument-diagram-empty strong {
+  color: var(--ink-soft);
+  font-family: var(--font-serif);
+  font-size: 18px;
+  line-height: 1.5;
+}
+
+.argument-diagram-empty p {
+  max-width: 46ch;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+
+.argument-diagram-error {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 20px 24px;
+  border: 0;
+  border-radius: 0;
+  font-size: 13px;
+  text-align: center;
+}
+
+.argument-diagram-hint {
+  margin: 0;
+}
+
+.argument-diagram-help,
+.argument-diagram-readonly {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.7;
+}
+
+.argument-diagram-help {
+  color: var(--muted);
+}
+
+.argument-diagram-readonly {
+  color: var(--accent-strong);
+}
+
+.argument-diagram-text {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--paper-warm);
+}
+
+.argument-diagram-text-title {
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.argument-diagram-text-empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.argument-diagram-expression-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.argument-diagram-expression {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  min-width: 0;
+  padding: 6px 9px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--paper);
+}
+
+.argument-diagram-expression code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.argument-diagram-expression-original {
+  color: var(--accent-strong);
+  font-weight: 600;
+}
+
+.argument-diagram-expression-meta {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.argument-diagram-expression-normalized {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.argument-diagram-expression-normalized code {
+  color: var(--ink-soft);
+  font-weight: 500;
+}
+
+@media (max-width: 760px) {
+  .argument-diagram-toolbar .stage-button {
+    padding: 0 10px;
+  }
+}

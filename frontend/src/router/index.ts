@@ -1,7 +1,10 @@
 import { createRouter, createWebHistory, type RouteRecordRaw, type RouterHistory } from 'vue-router'
 import AppShell from '@/components/AppShell.vue'
+import AdjudicationCommentsView from '@/views/AdjudicationCommentsView.vue'
+import AdjudicationWorkbenchView from '@/views/AdjudicationWorkbenchView.vue'
 import AuthView from '@/views/AuthView.vue'
 import CuttingWorkbenchView from '@/views/CuttingWorkbenchView.vue'
+import ElementWorkbenchView from '@/views/ElementWorkbenchView.vue'
 import GuideManagementView from '@/views/GuideManagementView.vue'
 import HomeworkDetailView from '@/views/HomeworkDetailView.vue'
 import HomeworkDoView from '@/views/HomeworkDoView.vue'
@@ -10,6 +13,7 @@ import HomeworkPublishView from '@/views/HomeworkPublishView.vue'
 import HomeworkResultView from '@/views/HomeworkResultView.vue'
 import HomeworkStatsView from '@/views/HomeworkStatsView.vue'
 import MyTasksView from '@/views/MyTasksView.vue'
+import RelationWorkbenchView from '@/views/RelationWorkbenchView.vue'
 import TaskCreationView from '@/views/TaskCreationView.vue'
 import TaskManagementView from '@/views/TaskManagementView.vue'
 import TaskResultView from '@/views/TaskResultView.vue'
@@ -67,6 +71,50 @@ const routes: RouteRecordRaw[] = [
           access: 'normal',
           title: '切割工作台',
           description: '按两级切割模型合并、拆分和校正切割单元。',
+        },
+      },
+      {
+        path: 'my-tasks/:taskId/element/:docId',
+        name: 'element-workbench',
+        component: ElementWorkbenchView,
+        props: true,
+        meta: {
+          access: 'normal',
+          title: '要素标注工作台',
+          description: '在统一切割结果上为每个要素分配一级/二级标签，保存草稿并提交。',
+        },
+      },
+      {
+        path: 'my-tasks/:taskId/relation/:docId',
+        name: 'relation-workbench',
+        component: RelationWorkbenchView,
+        props: true,
+        meta: {
+          access: 'normal',
+          title: '关系标注工作台',
+          description: '在统一要素上建立嵌套关系、查看图示并提交关系版本。',
+        },
+      },
+      {
+        path: 'my-tasks/:taskId/adjudicate/:stage/:docId',
+        name: 'adjudication-workbench',
+        component: AdjudicationWorkbenchView,
+        props: true,
+        meta: {
+          access: 'normal',
+          title: '裁定工作台',
+          description: '对比提交版本、拼装裁定结果、确认采纳，或全部打回、取消与移交专家。',
+        },
+      },
+      {
+        path: 'my-tasks/:taskId/comments/:adjudicationId',
+        name: 'adjudication-comments',
+        component: AdjudicationCommentsView,
+        props: true,
+        meta: {
+          access: 'normal',
+          title: '打回批注',
+          description: '查看最近一次打回的批注并据此重新标注、重新提交。',
         },
       },
       {

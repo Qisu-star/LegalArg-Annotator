@@ -1,6 +1,6 @@
 # 010：拼装裁定与确认采纳
 
-> 状态：草案
+> 状态：已验收（2027-01-02）
 >
 > 关联事项：需求 v1.1 ADJ-00–05、ADJ-30–34、ADJ-40–47、ADJ-50–51、CUT-10/11、TSK-04/05；设计 v1.3 §4.3.4、§4.6.1–4.6.4、§4.6.7–4.6.8；架构 v1.1 §2.4
 
@@ -48,7 +48,7 @@
 
 ## Contract 影响
 
-- 结论：已落地（`contracts/openapi.yaml` 0.8.0；单记录裁定口径见验收记录）。
+- 结论：已落地（`contracts/openapi.yaml` 当前 0.9.0；单记录裁定口径见验收记录）。A 验收在 0.8.0 基础上补充：`GET /adjudications/pending` 响应新增 `document`（待裁定文书全文与裁判理由范围）与 `elements`（当前阶段统一要素快照），`GET /adjudications/{id}` 响应新增 `document` 与 `experts`（任务配置专家，未配置为空数组），供裁定工作台展示原文/统一要素与条件显示专家移交入口；`POST /adjudications/start`/`confirm`/`reject`/`cancel`/`transfer` 与 `PUT draft` 语义未变。
 - 理由或影响摘要：新增待裁定查看、开始裁定、读取裁定草稿、保存裁定草稿与确认采纳五个 operation；确认结果需返回裁定版本标识与下一阶段/完成状态；响应/请求的差异项、选择、手动编辑与来源映射 Schema 在 OpenAPI 中定义，本 Spec 不复制完整 Schema。打回/取消/移交 operation 在 011 定义。
 - OpenAPI operation：`GET /adjudications/pending`（按 taskId、docId、stage 查看待裁定提交与一致率）、`POST /adjudications/start`（开始裁定并锁定）、`GET /adjudications/{id}`（读取草稿、版本、差异与预览）、`PUT /adjudications/{id}/draft`（保存拼装草稿）、`POST /adjudications/{id}/confirm`（确认采纳）。
 - 迁移 / 废弃安排：不适用。
@@ -76,17 +76,19 @@
 | AC-02 | API + 单元测试       | 用两份有差异的版本验证差异项与一致率；一份提交时也验证                 | 真实 HTTP：切割/要素/关系待裁定返回两两一致率与差异项（切割最小 0.857142、要素平均 0.285714、关系平均 0）；AdjudicationRulesTest 覆盖阈值严格性、差异项与单提交无门槛。 |
 | AC-03 | API / 并发测试       | 开始裁定后提交标注；重复/并发开始裁定，检查 `409` 与唯一草稿            | 真实 HTTP：开始后 element mine locked=true/writable=false，提交 409；重复 start 返回 409；真实并发 start：不同 requestId 一成功一 409，相同 requestId 两次 200 且 DB 仅 1 条裁定记录；阶段行锁与幂等保证唯一草稿。 |
 | AC-04 | API / Service Test   | 不指定基底开始切割/要素裁定，检查默认基底；显式指定基底                 | 真实 HTTP：切割同平均值平局时按版本标识选最近提交（B），要素默认选最近提交（A2）；显式 `baseVersionId` 选中 3 单元提交，后续要素基础为 3 个（默认最近提交为 4 个）；AdjudicationRulesTest 覆盖平均 F1 最高选择。 |
-| AC-05 | API + 组件测试       | 选择差异、编辑、保存草稿退出并重新进入，比较草稿恢复与原始数据不变     | 真实 HTTP：保存含 result/selections/edits 的草稿后重新 GET 恢复（result 5 个元素、selections/edits 各 1 项），阶段仍 adjudicating；前端逐项/退出恢复 UI 待 A。 |
-| AC-06 | API / 单元测试       | 按阶段提交允许/不允许的手动编辑；检查来源映射三类来源                   | 真实 HTTP 与 DB：最终结果含继承、来源版本、裁定者编辑三类来源；切割来源含手工拆分与采用他版；ElementValidatorTest 覆盖要素不可增删/改边界。 |
-| AC-07 | API / 集成测试       | 切割一致率 0.86 时确认，检查版本、来源、阶段、要素 1:1 基础             | 真实 HTTP：一致率 0.857142 确认成功，阶段进入 element，1:1 生成 7 个要素；来源版本经端口标记（cutting 样本两份均被采用故均 adopted；未采纳版本标记为 rejected 由关系样本 DB 抽查覆盖）。 |
+| AC-05 | API + 组件测试       | 选择差异、编辑、保存草稿退出并重新进入，比较草稿恢复与原始数据不变     | 真实 HTTP：保存含 result/selections/edits 的草稿后重新 GET 恢复（result 5 个元素、selections/edits 各 1 项），阶段仍 adjudicating；A 终验：`AdjudicationWorkbenchView.spec.ts` 覆盖要素逐项选择/恢复基底、切割差异边界与手动拆分合并、关系采用/移除/恢复基底的保存载荷；真实浏览器 adj 在切割、要素、关系裁定工作台分别保存草稿并确认，`stateFromDetail` 从服务端 result/selections/edits 恢复。 |
+| AC-06 | API / 单元测试       | 按阶段提交允许/不允许的手动编辑；检查来源映射三类来源                   | 真实 HTTP 与 DB：最终结果含继承、来源版本、裁定者编辑三类来源（B 证据）；A 终验：`domain/adjudication.spec.ts` 覆盖各阶段允许的手动编辑与载荷字段裁剪，`AdjudicationWorkbenchView.spec.ts` 覆盖切割拆分合并、要素标签调整（不可增删/改边界）、关系新增/删除；真实浏览器 relation 阶段通过“采用该关系”产生来源版本并显示 8 项来源映射表（继承/来源版本/裁定者编辑图例与取值）。手工编辑三类来源在真实浏览器的覆盖由组件测试 + B DB 证据组成。 |
+| AC-07 | API / 集成测试       | 切割一致率 0.86 时确认，检查版本、来源、阶段、要素 1:1 基础             | 真实 HTTP：一致率 0.857142 确认成功，阶段进入 element，1:1 生成 7 个要素；A 真实浏览器：两份切割版本 F1 85.7%（2 vs 3 单元、差异边界位置 73）确认成功，阶段推进至要素标注并生成 3 个统一要素（1:1），来源映射表展示继承/来源版本。 |
 | AC-08 | API / Contract Test  | 构造 0.80 与 0.79，确认应返回 `422 CONSISTENCY_NOT_QUALIFIED` 且无写入  | 真实 HTTP：恰好 0.80 确认返回 422 `CONSISTENCY_NOT_QUALIFIED`，记录仍 draft、阶段仍 adjudicating；0.79 由同一严格阈值规则覆盖（AdjudicationRulesTest）。 |
 | AC-09 | API / 集成测试       | 要素/关系低一致率但合法时确认，检查阶段推进与最终数据                  | 真实 HTTP：要素平均一致率 0.285714、关系平均 0 时仍可确认并推进；最终关系快照包含切割/要素/关系数据；两文书任务第一份关系确认后任务未完成，第二份确认后才 completed，结果与 JSON 导出均含两份文书。 |
-| AC-10 | API / 单元测试       | 两份完全一致样本与不同样本整份采纳，检查提示与来源映射                 | 后端支持整份基底结果直接确认，来源映射按对象指向基底（AdjudicationAssemblerTest、真实来源映射）；全部一致提示与一键确认交互待 A 工作台。 |
-| AC-11 | API / 并发测试       | 重复确认、并发确认、确认后编辑，检查 `409`、唯一版本与不可编辑         | 真实 HTTP：重复确认返回 409 `ALREADY_CONFIRMED`，details 带原 adjudicationId/adjudicationVersionId；并发确认（不同 requestId）一成功一 409 `ALREADY_CONFIRMED`，同 requestId 两次 200 回放同一版本；确认后保存草稿/取消均返回 409 `ALREADY_CONFIRMED`；修复 MyBatis 会话级缓存后复验通过。 |
+| AC-10 | API / 单元测试       | 两份完全一致样本与不同样本整份采纳，检查提示与来源映射                 | 后端支持整份基底结果直接确认，来源映射按对象指向基底（AdjudicationAssemblerTest、真实来源映射）；A 终验：`domain/adjudication.spec.ts` 覆盖 `allSubmissionsConsistent` 与整份采纳状态替换，`AdjudicationWorkbenchView.spec.ts` 覆盖“全部结果一致”提示与整份采纳按钮；**未在真实浏览器构造两份完全一致提交走一键确认**（由组件测试 + 单提交/真实差异样本确认覆盖）。 |
+| AC-11 | API / 并发测试       | 重复确认、并发确认、确认后编辑，检查 `409`、唯一版本与不可编辑         | B 真实 HTTP：重复确认/并发确认 409 `ALREADY_CONFIRMED`、同 requestId 回放、确认后保存/取消 409 已覆盖；A 终验：确认成功后页面切换为只读“已确认”视图（真实浏览器），`AdjudicationWorkbenchView.spec.ts` 覆盖 422 `CONSISTENCY_NOT_QUALIFIED` 错误展示且不误报成功、确认后固定显示最终结果与来源映射且无编辑/取消/打回入口。 |
 | AC-12 | API / 集成测试       | 注入校验/持久化失败检查回滚；成功后检查裁定记录与来源映射              | 成功路径经真实 MySQL 验证：裁定记录保存裁定者、起止时间、结果与 16 项来源映射；未做数据库故障注入。 |
 
 ## 验收记录
 
-- 仓库门禁（阶段 3 B）：`mvn test` 220 tests 通过；`pnpm test` 24 files / 118 tests 通过；`pnpm typecheck`、`pnpm build` 通过。真实 MySQL 8 + Flyway V1–V9 与 HTTP 核心/边界流程通过；`AdjudicationControllerTest` 覆盖待裁定/开始/确认接口的请求解析与响应序列化；证据见 2027-01-02 的 B 阶段 3 日志。
-- 人工验收：未完成；A 的 010 裁定工作台 UI 尚未合入，真实浏览器对比/逐项拼装待联调。
-- 已知限制：单记录裁定（draft 与 confirmed 同 ID）、客户端 result + 服务端来源推导、切割 F1 含起止点及默认基底口径为本分支实现提案，待 A/团队确认；差异对齐算法与默认基底在契约/实现中细化；ADJ-52 裁定记录查看页（P1）不在本批；并发 start/confirm 已通过，数据库故障注入未做。
+- 仓库门禁（2027-01-02 A 终验）：后端 `mvn test` **220 tests，0 failures，0 errors**；前端 `pnpm test` **33 files / 272 tests 通过**；`pnpm typecheck`、`pnpm build` 通过；B 的真实 MySQL/HTTP 证据见 B 阶段 3 日志。
+- 真实链路（2027-01-02 A 终验）：独立临时 MySQL 3307 + 后端 + API 模式前端 + 无头 Edge——裁定者从“我的任务”进入切割裁定，待裁定页展示 2 份提交、一致率 85.7% 与并排对比/差异边界高亮；开始裁定后锁定并进入拼装，选择包含差异边界、保存草稿、确认采纳，页面显示最终结果与来源映射；要素裁定经打回、重提、取消、移交专家后由专家确认；关系裁定采用差异关系、保存并确认后任务完成（`.spike/stage3a-e2e.log`、`.spike/stage3a-shots/`，ignored）。
+- A 验收确认口径（原 B 待确认项）：接受单记录裁定（draft 与 confirmed 同 `adjudicationId`）、客户端提交 result + 服务端确认时推导来源映射、切割 F1 含裁判理由起止点、切割默认基底按平均边界 F1 最高（平局取最近提交）、确认门槛严格 `> 0.80`；新增 `document`/`elements`/`experts` 响应字段为向后兼容补充，契约升至 0.9.0，并已同步重新生成 `frontend/src/api/schema.d.ts` 与后端 DTO/控制器测试。
+- 人工验收：A 在真实浏览器完成待裁定查看、对比高亮、开始裁定、切割差异选择与手动拆分/合并（组件测试）、要素逐项选择、关系采用差异、保存草稿、确认采纳与只读结果/来源映射查看；**未执行**完整键盘/读屏人工走查；**未在真实浏览器**完成要素/关系阶段的手动标签修改、关系手动新增/删除与整份采纳按钮点击（均由组件测试覆盖，真实浏览器覆盖差异选择/采用与确认链路）。
+- 已知限制：ADJ-52 裁定记录查看页（P1）不在本批；数据库故障注入回滚未做；裁定工作台未提供本地草稿缓存（保存为显式“保存草稿”按钮；退出前未保存修改会丢失，页面有未保存状态提示）；前端未实现自动布局/对齐参考线/图示布局撤销（见 013）。

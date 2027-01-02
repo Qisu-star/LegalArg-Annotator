@@ -1,6 +1,6 @@
 # 008：要素（命题）标注工作台
 
-> 状态：草案
+> 状态：已验收（2027-01-02）
 >
 > 关联事项：需求 v1.1 ANN-01–12、TSK-04、CUT-11、§2.3、§2.6；设计 v1.3 §4.2.1–4.2.3、§4.5；架构 v1.1 §2.4
 
@@ -42,7 +42,7 @@
 
 ## Contract 影响
 
-- 结论：已落地（`contracts/openapi.yaml` 0.8.0；复用 006 三个 operation，按 stage 区分 oneOf）。
+- 结论：已落地（`contracts/openapi.yaml` 当前 0.9.0；复用 006 三个 operation，按 stage 区分 oneOf；要素工作台所需字段无新增）。
 - 理由或影响摘要：要素阶段复用 006 的三个标注 operation（`stage=element`）；请求/响应 Schema 包含要素列表（对应切割单元、序号/位置、标签、二级标签）；不新增独立标签体系接口（标签来自指南）。完整 Schema 在 OpenAPI 中定义。
 - OpenAPI operation：`GET /annotations/{taskId}/{docId}/{stage}/mine`、`PUT /annotations/{taskId}/{docId}/{stage}/draft`、`POST /annotations/{taskId}/{docId}/{stage}/submit`（`stage=element`）。
 - 迁移 / 废弃安排：与 006 相同；契约落地时同步修订设计文档附录 A 的旧 submit 路径说明。
@@ -63,18 +63,19 @@
 
 | AC    | 验证方式             | 命令或可复现步骤                                                       | 结果 / 证据      |
 | ----- | -------------------- | ---------------------------------------------------------------------- | ---------------- |
-| AC-01 | API + 组件测试       | 准备统一切割版本与要素标注员，检查要素列表、序号和只读边界             | 后端真实 HTTP 通过：切割确认后 element/mine 返回与统一切割快照 1:1 的按序要素；单测覆盖标签集合；要素工作台 UI 待 A 合入。 |
-| AC-02 | API / 组件测试       | 为要素选择 SM、SM-C，保存后检查草稿组合                               | ElementValidatorTest 通过（SM+SM-C 为合法组合，草稿/提交集合校验）；真实 HTTP 完整要素提交通过；前端标签区与二级标签联动待 A。 |
-| AC-03 | API / Contract Test  | 从 SM/SM-C 改 GM 后读取；提交非法子类型组合，检查清空与 `422`          | ElementValidatorTest 拒绝 GM+SM-C、IS+GM-L 等组合；真实 HTTP GM+SM-C 提交返回 422，合法草稿/提交通过；一级标签切换时清空二级标签由前端完成，待 A 验证。 |
-| AC-04 | API / Contract Test  | 分别提交含未分配要素、缺 GM/SM 子类型的版本，检查 `422`；补齐后检查成功 | 真实 HTTP：缺要素、GM 缺子类型提交返回 422，草稿可保存残缺标签；补齐后两名标注员合法提交成功；ElementValidatorTest 覆盖待分配/缺子类型规则。 |
-| AC-05 | API / Service Test   | 提交完整合法版本，比较其要素数量/顺序/区间与统一切割版本               | ElementValidatorTest 校验统一 key 集合与顺序；真实 MySQL 流程中切割确认含 7 个元素，要素提交后快照数量/顺序/区间保持一致。 |
-| AC-06 | API / Contract Test  | 提交夹带增删要素或修改边界字段，检查拒绝且数据不变                     | 真实 HTTP 夹带 start 边界字段的提交返回 422、阶段保持 annotating；ElementValidatorTest 拒绝缺失、额外、重复要素 key；DB 抽查仅 2 条有效版本。 |
-| AC-07 | API + 集成测试       | 重复提交、开始裁定后提交、打回后提交，检查版本/锁定/解锁               | 元素阶段实测：开始裁定后 locked=true/writable=false，提交返回 409；重提/锁定与切割共用 AnnotationStageSupport，切割阶段的打回重开/重提已在真实 HTTP 验证；要素连续第二版本提交与打回后重提未单独在真实 HTTP 复测。 |
-| AC-08 | 组件 / 人工可访问性  | 切换过滤高亮；仅用键盘选要素、选标签并检查焦点与名称                   | 未执行；A 的要素工作台 UI 尚未合入。 |
-| AC-09 | 组件测试             | 模拟四态响应，检查显示与互斥                                           | 未执行；前端工作台待 A；后端接口可返回无统一快照/无数据状态。 |
+| AC-01 | API + 组件测试       | 准备统一切割版本与要素标注员，检查要素列表、序号和只读边界             | 后端真实 HTTP 通过：切割确认后 element/mine 返回与统一切割快照 1:1 的按序要素；A 终验：`ElementWorkbenchView.spec.ts` 与真实浏览器中 ann1 进入要素工作台，P1–P3 顺序/区间/原文与统一切割一致，页面无增删要素或改边界控件。 |
+| AC-02 | API / 组件测试       | 为要素选择 SM、SM-C，保存后检查草稿组合                               | ElementValidatorTest 通过（SM+SM-C 为合法组合）；真实 HTTP 完整要素提交通过；A 终验：`ElementWorkbenchView.spec.ts` 与真实浏览器验证选中要素后标签区只列该一级标签的二级子类型，选择 SM+SM-C 后保存草稿并提交成功。 |
+| AC-03 | API / Contract Test  | 从 SM/SM-C 改 GM 后读取；提交非法子类型组合，检查清空与 `422`          | ElementValidatorTest 拒绝 GM+SM-C、IS+GM-L 等组合；真实 HTTP GM+SM-C 提交返回 422；A 终验：`domain/annotation.spec.ts` 校验非法组合并验证 `labelsForSelection` 归一，`ElementWorkbenchView.spec.ts` 覆盖 SM-C→GM 清空不适用子类型，真实浏览器提交经服务端校验。 |
+| AC-04 | API / Contract Test  | 分别提交含未分配要素、缺 GM/SM 子类型的版本，检查 `422`；补齐后检查成功 | 真实 HTTP：缺要素、GM 缺子类型提交返回 422，草稿可保存残缺标签；补齐后两名标注员合法提交成功；A 终验：域/工作台单测覆盖未分配与缺子类型拦截、提示定位到 Pn 且不调用 API；真实浏览器补齐后提交成功。 |
+| AC-05 | API / Service Test   | 提交完整合法版本，比较其要素数量/顺序/区间与统一切割版本               | ElementValidatorTest 校验统一 key 集合与顺序；真实 MySQL 流程中切割确认含 7 个元素，要素提交后快照数量/顺序/区间保持一致；A 真实浏览器提交要素版本后关系阶段读取统一要素仍为 P1–P3，未改变边界。 |
+| AC-06 | API / Contract Test  | 提交夹带增删要素或修改边界字段，检查拒绝且数据不变                     | 真实 HTTP 夹带 start 边界字段的提交返回 422、阶段保持 annotating；ElementValidatorTest 拒绝缺失、额外、重复要素 key；A 前端提交载荷只包含 key/primaryTag/subType，不提供边界或增删控件。 |
+| AC-07 | API + 集成测试       | 重复提交、开始裁定后提交、打回后提交，检查版本/锁定/解锁               | 元素阶段实测：开始裁定后 locked=true/writable=false，提交返回 409；A 终验：`ElementWorkbenchView.spec.ts` 覆盖 409 STAGE_LOCKED 只读锁定；真实浏览器中打回、取消后 ann1 两次重新进入要素工作台保存并提交成功，阶段重新进入待裁定。 |
+| AC-08 | 组件 / 人工可访问性  | 切换过滤高亮；仅用键盘选要素、选标签并检查焦点与名称                   | `ElementWorkbenchView.spec.ts` 覆盖过滤只弱化/列出不改变 assignments 与计数；控件为原生 button/fieldset，`TeachingTagPicker` 带 `data-tag`/`data-subtype` 与 aria-pressed；A 真实浏览器走查选中与过滤；**完整键盘/读屏人工走查未执行**。 |
+| AC-09 | 组件测试             | 模拟四态响应，检查显示与互斥                                           | `ElementWorkbenchView.spec.ts` 覆盖 loading/error（含重试与 403/409 文案）/empty（无统一要素）/ready 四态；真实浏览器走查 ready 与加载失败重试（覆盖于其他视图同构实现/组件单测）。 |
 
 ## 验收记录
 
-- 仓库门禁（阶段 3 B）：`mvn test` 220 tests 通过；`pnpm test` 24 files / 118 tests 通过；`pnpm typecheck`、`pnpm build` 通过。真实 MySQL 8 + Flyway V1–V9 与 HTTP 核心/边界流程通过；证据见 2027-01-02 的 B 阶段 3 日志。
-- 人工验收：未完成；A 的 008–011 工作台 UI 尚未合入 `main`，本 Spec 的前端验收待 A/B 联调后补齐。
-- 已知限制：批量分配（P1）、边界异议（P2）未纳入；标签体系具体叶子标签清单以实现所用指南 v1.2 为准；服务端对“修改一级标签时清空二级标签”采取拒绝非法组合的口径，最终存储组合合法，前端联动仍待 A。
+- 仓库门禁（2027-01-02 A 终验，合并后 `main` + A 侧分支）：后端 `mvn test` **220 tests，0 failures，0 errors**；前端 `pnpm test` **33 files / 272 tests 通过**；`pnpm typecheck` 与 `pnpm build` 通过。B 阶段的真实 MySQL/HTTP 证据见 2027-01-02 的 B 阶段 3 日志。
+- 真实链路（2027-01-02 A 终验）：`.spike` 独立临时 MySQL 8.0.46（3307）+ 后端起于 8080 + `VITE_AUTH_ADAPTER=api` 前端 5173 + 无头 Edge 1440/1280——切割裁定确认生成 3 个统一要素后，ann1 通过真实浏览器完成要素标注（P1 GM/GM-L、P2 SM/SM-C、P3 IS）、保存草稿并提交；ann2 经真实 HTTP 提交含 P2 标签差异的版本进入待裁定；打回后 ann1 在“我的任务”查看批注并重新提交，取消裁定后再次提交，均成功（证据：`.spike/stage3a-e2e.log`、`.spike/stage3a-shots/`，ignored 不提交）。
+- 人工验收：A 在真实浏览器完成成功态与批注/打回/取消/重提链路；**未执行**完整键盘/读屏人工走查（AC-08 可访问性人工项）。
+- 已知限制：批量分配（P1）、边界异议（P2）未纳入；前端要素工作台使用指南 v1.2 全量标签目录，当前接口未向前端返回任务指南声明的标签子集（若指南声明了子集，超出范围的标签会被服务端 422 拒绝）；完整键盘/读屏人工走查未执行；当前实现未提供“失焦即存/本地兜底”，草稿为手动保存 + 5 秒防抖自动保存（组件卸载清理定时器）。

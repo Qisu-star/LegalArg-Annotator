@@ -81,6 +81,32 @@ describe('路由守卫（Spec 001 AC-04–07、AC-10）', () => {
     })
   })
 
+  it('普通用户可解析要素/关系/裁定/批注工作台路由', async () => {
+    await loginAs('user01')
+    const taskId = '01J0000000000000000000000001'
+    const docId = '01J0000000000000000000000002'
+    const adjudicationId = '01J0000000000000000000000003'
+
+    await router.push(`/my-tasks/${taskId}/element/${docId}`)
+    expect(router.currentRoute.value.name).toBe('element-workbench')
+    expect(router.currentRoute.value.params).toMatchObject({ taskId, docId })
+
+    await router.push(`/my-tasks/${taskId}/relation/${docId}`)
+    expect(router.currentRoute.value.name).toBe('relation-workbench')
+    expect(router.currentRoute.value.params).toMatchObject({ taskId, docId })
+
+    await router.push(`/my-tasks/${taskId}/adjudicate/element/${docId}`)
+    expect(router.currentRoute.value.name).toBe('adjudication-workbench')
+    expect(router.currentRoute.value.params).toMatchObject({ taskId, stage: 'element', docId })
+
+    await router.push(
+      `/my-tasks/${taskId}/comments/${adjudicationId}?stage=element&docId=${docId}`,
+    )
+    expect(router.currentRoute.value.name).toBe('adjudication-comments')
+    expect(router.currentRoute.value.params).toMatchObject({ taskId, adjudicationId })
+    expect(router.currentRoute.value.query).toMatchObject({ stage: 'element', docId })
+  })
+
   it('教师与学生可解析教学模板路由（发布、做作业、结果、统计、详情）', async () => {
     await loginAs('student01')
     await router.push('/homework/hw-element-1/do')

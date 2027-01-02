@@ -34,6 +34,7 @@ import com.legalarg.annotator.modules.adjudication.dto.AdjudicationConfirmRespon
 import com.legalarg.annotator.modules.adjudication.dto.AdjudicationCuttingUnit;
 import com.legalarg.annotator.modules.adjudication.dto.AdjudicationDetailView;
 import com.legalarg.annotator.modules.adjudication.dto.AdjudicationDraftRequest;
+import com.legalarg.annotator.modules.adjudication.dto.AdjudicationExpertView;
 import com.legalarg.annotator.modules.adjudication.dto.AdjudicationPendingView;
 import com.legalarg.annotator.modules.adjudication.dto.AdjudicationRejectRequest;
 import com.legalarg.annotator.modules.adjudication.dto.AdjudicationResultRequest;
@@ -56,6 +57,7 @@ import com.legalarg.annotator.modules.annotation.domain.CuttingUnitRange;
 import com.legalarg.annotator.modules.annotation.domain.CuttingValidationException;
 import com.legalarg.annotator.modules.annotation.domain.CuttingValidator;
 import com.legalarg.annotator.modules.annotation.domain.ElementValidator;
+import com.legalarg.annotator.modules.annotation.dto.WorkbenchDocument;
 import com.legalarg.annotator.modules.guide.application.GuideService;
 import com.legalarg.annotator.modules.task.application.TaskStageGateway;
 import com.legalarg.annotator.modules.task.dto.TaskParticipation;
@@ -165,8 +167,11 @@ public class AdjudicationService {
         return new AdjudicationPendingView(
                 taskId,
                 docId,
+                new WorkbenchDocument(context.docId(), context.docName(), context.fullText(),
+                        context.reasoningStart(), context.reasoningEnd()),
                 stage,
                 context.stageStatus(),
+                analysis.baseElements(),
                 active == null ? null : active.getId(),
                 defaultBase,
                 analysis.submissions(),
@@ -594,17 +599,24 @@ public class AdjudicationService {
         if (record.getTransferredExpertId() != null) {
             ids.add(record.getTransferredExpertId());
         }
+        ids.addAll(context.task().expertIds());
         Map<String, String> names = userNames(ids);
+        List<AdjudicationExpertView> experts = context.task().expertIds().stream()
+                .map(id -> new AdjudicationExpertView(id, names.getOrDefault(id, id)))
+                .toList();
         return new AdjudicationDetailView(
                 record.getId(),
                 record.getTaskId(),
                 record.getDocId(),
+                new WorkbenchDocument(context.docId(), context.docName(), context.fullText(),
+                        context.reasoningStart(), context.reasoningEnd()),
                 record.getStage(),
                 record.getStatus(),
                 context.stageStatus(),
                 record.getBaseVersionId(),
                 record.getAdjudicatorId(),
                 names.getOrDefault(record.getAdjudicatorId(), record.getAdjudicatorId()),
+                experts,
                 record.getTransferredExpertId(),
                 record.getTransferredExpertId() == null ? null
                         : names.getOrDefault(record.getTransferredExpertId(), record.getTransferredExpertId()),

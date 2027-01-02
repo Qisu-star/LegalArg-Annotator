@@ -1,6 +1,6 @@
 # 011：打回批注、取消裁定与专家移交
 
-> 状态：草案
+> 状态：已验收（2027-01-02）
 >
 > 关联事项：需求 v1.1 TSK-06/07、ADJ-10–13、ADJ-20–22、ADJ-48–49、ADJ-53–54、USR-07/08；设计 v1.3 §4.3.4、§4.6.2、§4.6.5–4.6.6；架构 v1.1 §2.4
 
@@ -46,7 +46,7 @@
 
 ## Contract 影响
 
-- 结论：已落地（`contracts/openapi.yaml` 0.8.0；`reject` 内创建批注，`MyTaskAction` 增加 `adjudicationId`）。
+- 结论：已落地（`contracts/openapi.yaml` 当前 0.9.0；`reject` 内创建批注，`MyTaskAction` 增加 `adjudicationId`；A 验收补充 `AdjudicationDetail.experts`（任务配置专家列表，空数组表示未配置），前端据此决定是否显示移交入口并预选目标专家）。
 - 理由或影响摘要：新增全部打回（可携带批注）、读取批注、取消裁定与移交专家四个 operation；批注在打回请求中创建，不单独提供“修改批注”操作；成功响应需给出阶段状态、批注标识/裁定记录摘要；错误码区分 `STAGE_MISMATCH`、`ALREADY_CONFIRMED`、`FORBIDDEN` 等。Schema 在 OpenAPI 中定义。
 - OpenAPI operation：`POST /adjudications/{id}/reject`（全部打回，可附批注）、`GET /adjudications/{id}/comments`（按权限读取批注）、`POST /adjudications/{id}/cancel`（取消裁定）、`POST /adjudications/{id}/transfer`（移交专家）。
 - 迁移 / 废弃安排：设计文档附录 A 中的 `/adjudications/{id}/comments` 的 POST 语义合并到 reject 请求；以本批 Spec 与后续契约评审结论为准并在契约落地时同步设计文档。
@@ -70,19 +70,20 @@
 | AC    | 验证方式             | 命令或可复现步骤                                                       | 结果 / 证据      |
 | ----- | -------------------- | ---------------------------------------------------------------------- | ---------------- |
 | AC-01 | API / 集成测试       | 开始裁定后全部打回，检查阶段、锁定解除、草稿作废与重新提交             | 真实 HTTP：带批注的全部打回成功，阶段回 annotating、提交解锁、裁定记录为 rejected；无批注分支与空批注列表未单独真实复测。 |
-| AC-02 | API + E2E            | 带三类批注打回，以标注员查看我的任务与批注；重新提交后再次查看         | 真实 HTTP：打回写入 diffItem/version/unit 三类批注；标注员 GET comments 返回 3 条；重新提交后仍可读取；MyTasks comments 入口启用并带 adjudicationId（单元测试另断言阶段摘要含“已打回（待重新标注）”）。前端批注页面待 A。 |
-| AC-03 | API / 组件测试       | 采纳后标注员查询批注/裁定过程；普通标注员尝试读取他人原始提交         | 真实 HTTP：cutting 阶段确认采纳后，标注员读取旧 rejected 记录的 comments 返回 403；后端不提供标注员读取他人提交/草稿的接口；A 的确认后页面展示待联调。 |
+| AC-02 | API + E2E            | 带三类批注打回，以标注员查看我的任务与批注；重新提交后再次查看         | B 真实 HTTP：打回写入 diffItem/version/unit 三类批注，标注员读取 3 条、重提后仍可读取；A 终验：`AdjudicationCommentsView.spec.ts` 覆盖批注列表/目标/作者/时间/空态/错误重试与要素目标映射 Pn；真实浏览器 adj 以 element=P2 附批注“请复核 P2 的标签，补充规范判断依据”全部打回，ann1 在“我的任务”看到“查看批注”入口，进入批注页看到 1 条批注（`P2（…）` 定位、作者、时间）并返回重新标注提交成功（`.spike/stage3a-e2e.log`、`s3a-ann1-comments-1440.png`）。 |
+| AC-03 | API / 组件测试       | 采纳后标注员查询批注/裁定过程；普通标注员尝试读取他人原始提交         | B 真实 HTTP：cutting 阶段确认采纳后标注员读取旧 rejected 记录 comments 返回 403；A 终验：`AdjudicationCommentsView` 仅展示批注，不展示裁定草稿/其他提交；真实浏览器确认后裁定页显示冻结结果，批注入口仅在存在 rejected 记录时由 MyTasks 提供；`AdjudicationCommentsView.spec.ts` 覆盖 403 权限错误提示。 |
 | AC-04 | API / Contract Test  | 构造非法批注目标/结构，检查 `422` 与状态不变；重复打回                | 真实 HTTP：不存在的 diffItem 目标返回 422，记录仍 draft、阶段仍 adjudicating；合法三类批注通过；重复打回返回 409；空文本校验由服务端实现检查，未单独真实 HTTP 复测。 |
 | AC-05 | API / Contract Test  | 在非裁定中/已确认时调用打回或取消；以无权角色调用，检查 `409`/`403`    | 真实 HTTP：对已确认记录 cancel 返回 409 `ALREADY_CONFIRMED`；原裁定者移交后 draft/cancel 返回 403；专家再次 transfer 返回 403；标注员、管理员与未移交专家的完整拒绝矩阵未逐项真实复测。 |
 | AC-06 | API / 集成测试       | 取消裁定，检查解锁、草稿作废、重开条件、记录与重复/已确认拒绝         | 真实 HTTP：取消返回 cancelled/annotating、解锁、无批注；重复取消返回 409；取消后记录为 cancelled；对已确认记录取消由真实回归返回 `ALREADY_CONFIRMED`；取消后重新开始/再确认的专门链路未单独复测。 |
 | AC-07 | API / 组件测试       | 未配置专家/目标非专家时调用移交，检查无入口/拒绝且状态不变             | 移交目标必须属于任务 expertIds 的校验已实现（非法目标 422）；真实任务配置专家并完成移交；未配置专家/非专家目标的真实 HTTP 专门用例未单独执行；A 的按钮显示待联调。 |
-| AC-08 | API + E2E            | 移交后专家可见可操作；验证原裁定者写操作 `403` 与专家无移交按钮        | 真实 HTTP：移交成功，专家 MyTasks adjudicate 启用并带 adjudicationId；原裁定者保存草稿/取消均返回 403；专家调用 transfer 返回 403；专家工作台页面待 A。 |
-| AC-09 | API / 集成测试       | 专家确认与打回分别执行，检查阶段结果、恢复原裁定者与裁定记录         | 真实 HTTP：专家确认成功推进到 element；要素重新提交后原裁定者恢复 pending 查看权限，专家 pending 返回 403；专家打回未单独真实复测；记录保存移交专家与时间。 |
+| AC-08 | API + E2E            | 移交后专家可见可操作；验证原裁定者写操作 `403` 与专家无移交按钮        | B 真实 HTTP：移交成功，专家 MyTasks adjudicate 启用并带 adjudicationId；原裁定者写操作 403、专家 transfer 403；A 终验：`AdjudicationWorkbenchView.spec.ts` 覆盖按任务专家显示移交入口、无专家时不显示、移交后原裁定者只读禁用保存/确认且隐藏移交入口、专家视图显示“你已获得本阶段裁定权”且无移交入口；真实浏览器 adj 在要素裁定移交任务配置专家后页面提示“仅该专家可继续操作”，专家从“我的任务”进入并成功确认。 |
+| AC-09 | API / 集成测试       | 专家确认与打回分别执行，检查阶段结果、恢复原裁定者与裁定记录           | B 真实 HTTP：专家确认成功推进到 element，要素重新提交后原裁定者恢复 pending 查看，专家打回未单独真实复测；A 终验：真实浏览器中专家在要素裁定选择 GM-O 选项、保存草稿并确认，阶段推进至关系标注，随后原裁定者恢复进入关系裁定；专家打回分支仍未在真实浏览器/真实 HTTP 单独复测。 |
 | AC-10 | API / 并发测试       | 并发执行确认/打回、确认/取消、移交/确认，检查唯一成功与回滚           | 真实 HTTP：reject/confirm、cancel/confirm、transfer/confirm 三组并发均恰好一个成功；样本中打回、取消分别胜出并解锁阶段，移交/确认竞争由确认胜出且未发生移交；各裁定阶段 DB 均仅 1 条记录；缓存修复后通过；事务回滚/故障注入未做。 |
-| AC-11 | 组件 / 人工          | 按阶段/专家配置/角色切换检查按钮显示/禁用及失败提示                    | 未完成；A 的 010/011 工作台按钮与页面提示尚未合入。 |
+| AC-11 | 组件 / 人工          | 按阶段/专家配置/角色切换检查按钮显示/禁用及失败提示                    | A 终验：`AdjudicationWorkbenchView.spec.ts` 覆盖专家未配置不显示移交、专家视图无移交按钮、移交后只读禁用、非裁定权人只读、待裁定/裁定中/已确认/已打回/已取消状态提示与错误提示；真实浏览器走查要素裁定打回/取消/移交与专家确认、切割与关系裁定按钮状态；**未执行**完整键盘/读屏人工走查。 |
 
 ## 验收记录
 
-- 仓库门禁（阶段 3 B）：`mvn test` 220 tests 通过；`pnpm test` 24 files / 118 tests 通过；`pnpm typecheck`、`pnpm build` 通过。真实 MySQL 8 + Flyway V1–V9 与 HTTP 核心/边界流程通过；`AdjudicationControllerTest` 覆盖打回/取消/移交请求解析；证据见 2027-01-02 的 B 阶段 3 日志。
-- 人工验收：未完成；A 的 010/011 工作台与批注页面 UI 尚未合入；B 已补齐 005 的 comments/adjudicate 入口数据与裁定状态摘要。
-- 已知限制：专家待办的增强提示与裁定记录查看页（ADJ-52，P1）未纳入；完整角色矩阵、空批注文本、专家打回分支与事务回滚故障注入未单独在真实 HTTP 复测；A 的页面接入后需复核 011 BR-10/AC-11 的按钮状态。
+- 仓库门禁（2027-01-02 A 终验）：后端 `mvn test` **220 tests，0 failures，0 errors**；前端 `pnpm test` **33 files / 272 tests 通过**；`pnpm typecheck`、`pnpm build` 通过；B 的真实 MySQL/HTTP 证据见 B 阶段 3 日志。
+- 真实链路（2027-01-02 A 终验）：独立临时 MySQL 3307 + 后端 + API 模式前端 + 无头 Edge——要素裁定阶段完成真实浏览器链路：裁定者开始裁定并附“要素 P2”批注全部打回 → 标注员 ann1 在“我的任务”看到“查看批注”，批注页显示 P2 定位/作者/时间 → 返回重新标注并提交成功 → 重新开始裁定后取消（不产生批注，阶段回标注中）→ 两名标注员重新提交 → 再开始裁定并移交任务配置专家 → 专家登录在“我的任务”看到可用的“进入要素裁定”，工作台显示已获得裁定权且无移交入口，选择 GM-O 选项、保存草稿、确认成功，阶段推进至关系标注（证据：`.spike/stage3a-e2e.log`、`s3a-ann1-comments-1440.png`、`s3a-adj-element-rejected-1440.png`、`s3a-adj-element-cancelled-1440.png`、`s3a-adj-element-transferred-1440.png`、`s3a-expert-element-confirmed-1440.png`，ignored）。
+- 人工验收：A 在真实浏览器完成要素 P2 单类批注打回/查看/重提、取消、移交专家、专家确认；组件测试覆盖多目标批注添加、未添加文本校验与空批注直接打回；**未执行**完整键盘/读屏人工走查。
+- 已知限制：专家待办的增强提示与裁定记录查看页（ADJ-52，P1）未纳入；专家打回分支、空批注文本、完整角色矩阵与事务回滚故障注入仍未独立真实 HTTP/浏览器复测（B 已做主要 API/并发验证）；真实浏览器仅走查了要素阶段 P2 批注与三类操作，未逐一在真实浏览器构造三类批注同时打回；批注页仅对要素/关系目标映射为 Pn/表达式（其他目标展示原始 key/ULID）。

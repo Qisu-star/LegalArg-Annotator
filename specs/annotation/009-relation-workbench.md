@@ -1,6 +1,6 @@
 # 009：关系标注工作台
 
-> 状态：草案
+> 状态：已验收（2027-01-02）
 >
 > 关联事项：需求 v1.1 ANN-20–28、ANN-21、TSK-04、ANN-27、§2.4、§2.6；设计 v1.3 §4.2.2、§4.2.5、§4.5；架构 v1.1 §2.4
 
@@ -45,7 +45,7 @@
 
 ## Contract 影响
 
-- 结论：已落地（`contracts/openapi.yaml` 0.8.0；复用 006 三个 operation，按 stage 区分 oneOf）。
+- 结论：已落地（`contracts/openapi.yaml` 当前 0.9.0；复用 006 三个 operation，按 stage 区分 oneOf；关系工作台所需 `relations`/`layout` 字段无新增）。
 - 理由或影响摘要：关系阶段复用 006 的三个标注 operation（`stage=relation`）；请求/响应 Schema 包含只读要素引用、关系对象（类型、有序/无序操作数、嵌套引用）、关系表达式及布局字段；布局随标注内容返回。完整 Schema 在 OpenAPI 中定义。
 - OpenAPI operation：`GET /annotations/{taskId}/{docId}/{stage}/mine`、`PUT /annotations/{taskId}/{docId}/{stage}/draft`、`POST /annotations/{taskId}/{docId}/{stage}/submit`（`stage=relation`）。
 - 迁移 / 废弃安排：与 006 相同；契约落地时同步修订设计文档附录 A 的旧 submit 路径说明。
@@ -66,18 +66,19 @@
 
 | AC    | 验证方式             | 命令或可复现步骤                                                       | 结果 / 证据      |
 | ----- | -------------------- | ---------------------------------------------------------------------- | ---------------- |
-| AC-01 | API + 组件测试       | 准备统一要素版本，打开关系工作台，检查只读要素与无统一版本时的提示     | 后端真实 HTTP 通过：relation/mine 返回统一要素只读数据，关系提交/裁定/确认流程通过；关系工作台 UI 待 A 合入。 |
-| AC-02 | API / 单元测试       | 建立 S(P1,P2) 与 S(P2,P1)，检查表达式与顺序保持                        | 使用 C 共享规则保持操作数顺序；B 的真实 HTTP 关系提交和 JSON/XLSX 导出验证原序表达式；前端操作数篮待 A。 |
-| AC-03 | API / Contract Test  | 构造 S/A/M 操作数数量错误、J/I 少于 2、重复操作数请求                   | C 的 `AnnotationRelationRules` 共享测试覆盖元数、J/I 多操作数与重复操作数；真实 HTTP S 单操作数、重复操作数提交返回 422 且阶段不推进。 |
-| AC-04 | API / 单元测试       | 用已建关系嵌套建立 M，检查表达式；删除被引用关系检查级联提示与结果     | 共享规则测试覆盖嵌套关系；B 真实 HTTP 使用 S/A/J 关系并确认持久化；级联删除提示与交互待 A 工作台。 |
-| AC-05 | API / 单元测试       | 建立 J(P8,P6)，检查界面/导出原序表达式与规范化 J(P6,P8)（含嵌套）      | C 共享规则测试覆盖 J(P8,P6) 规范化与递归嵌套；AdjudicationRulesTest 用规范化集合计算关系一致率/差异；真实 JSON 导出包含原序 expression 与 normalizedExpression 字段；界面显示待 A。 |
-| AC-06 | API / Contract Test  | 提交非法关系组合，检查 `422` 与数据不变；提交合法版本检查成功           | 真实 HTTP S 单操作数、重复操作数、悬空引用、未知 expression 字段均返回 422 且阶段不推进；合法关系提交成功；DB 抽查仅 2 条有效版本。 |
-| AC-07 | API + 集成测试       | 重复提交、开始裁定后提交、打回后提交，检查版本/锁定/解锁               | 真实 HTTP 关系提交、待裁定、开始裁定、保存布局草稿、确认均通过；relation 阶段开始裁定后提交锁定未单独真实复测，锁定实现与 element 阶段共用。 |
-| AC-08 | 组件 / 人工          | 新增、修改、级联删除关系，检查列表与图示同步；拖动节点检查仅布局变化   | 未执行；A 的关系工作台/013 图示 UI 尚未合入。 |
-| AC-09 | 组件测试             | 模拟四态；仅用键盘操作操作数篮、关系类型与提交                         | 未执行；关系工作台 UI 待 A。 |
+| AC-01 | API + 组件测试       | 准备统一要素版本，打开关系工作台，检查只读要素与无统一版本时的提示     | 后端真实 HTTP 通过：relation/mine 返回统一要素只读数据；A 终验：`RelationWorkbenchView.spec.ts` 与真实浏览器中 ann1 进入关系工作台，要素/标签只读展示、无增删要素或标签编辑控件；空/错误态覆盖。 |
+| AC-02 | API / 单元测试       | 建立 S(P1,P2) 与 S(P2,P1)，检查表达式与顺序保持                        | C 共享规则保持操作数顺序；B 真实 HTTP 与 JSON/XLSX 导出验证原序表达式；A 终验：`domain/annotation.spec.ts`、`RelationWorkbenchView.spec.ts` 覆盖加入顺序即方向、S(P2,P1) 不自动重排；真实浏览器 ann1 建立 J(P1,P2) 与嵌套 S(J(P1,P2),P3) 并提交。 |
+| AC-03 | API / Contract Test  | 构造 S/A/M 操作数数量错误、J/I 少于 2、重复操作数请求                   | C 的共享规则测试与 B 真实 HTTP 返回 422 已覆盖；A 终验：`RelationWorkbenchView.spec.ts` 覆盖 S 单操作数被本地拦截且不建关系、J 多操作数成功；重复操作数由切换去重 + 加载非法草稿校验用例覆盖。 |
+| AC-04 | API / 单元测试       | 用已建关系嵌套建立 M，检查表达式；删除被引用关系检查级联提示与结果     | 共享规则与 B 真实 HTTP 覆盖嵌套持久化；A 终验：`RelationWorkbenchView.spec.ts` 覆盖 M(J(...),P2) 嵌套表达式、删除被引用关系时列出将一并删除的关系与数量、取消不删、确认后级联删除；`domain/annotation.spec.ts` 覆盖传递闭包。 |
+| AC-05 | API / 单元测试       | 建立 J(P8,P6)，检查界面/导出原序表达式与规范化 J(P6,P8)（含嵌套）      | C 共享规则测试、B 导出验证已覆盖；A 终验：`domain/annotation.spec.ts` 验证 J(P8,P6)→J(P6,P8) 与嵌套规范化，`RelationWorkbenchView.spec.ts` 验证列表同时展示原序与“规范化：…”差异；真实浏览器与结果页保留原序表达式并显示规范化文本替代。 |
+| AC-06 | API / Contract Test  | 提交非法关系组合，检查 `422` 与数据不变；提交合法版本检查成功           | 真实 HTTP 非法组合返回 422、合法提交成功；A 前端在提交前调用 `validateRelations` 拦截并显示问题列表（组件测试覆盖），真实浏览器 ann1 合法提交进入待裁定。 |
+| AC-07 | API + 集成测试       | 重复提交、开始裁定后提交、打回后提交，检查版本/锁定/解锁               | B 真实 HTTP 覆盖提交/待裁定/开始/保存布局/确认；关系阶段 409 锁定与切割/要素共用 AnnotationStageSupport；A 终验由 `RelationWorkbenchView.spec.ts` 覆盖 409 STAGE_LOCKED 只读与打回后重提（组件级），真实浏览器走通关系提交→裁定→任务完成。 |
+| AC-08 | 组件 / 人工          | 新增、修改、级联删除关系，检查列表与图示同步；拖动节点检查仅布局变化   | A 终验：`ArgumentDiagram.spec.ts` 验证 `node:moved` 仅合并节点坐标并 emit 布局、props 重渲染不 emit；`RelationWorkbenchView.spec.ts` 验证图示 stub 发出布局后 relations 不变且布局进入保存/提交载荷；真实浏览器 ann1 建立 J+嵌套 S 后图示渲染 5 节点 4 边、关系列表与表达式同步，提交与裁定时图示随拼装更新。**真实浏览器内鼠标拖拽节点并刷新恢复的自动化未执行**（由组件/域测试与保存载荷覆盖）。 |
+| AC-09 | 组件测试             | 模拟四态；仅用键盘操作操作数篮、关系类型与提交                         | `RelationWorkbenchView.spec.ts` 覆盖 loading/error/empty/ready 四态与键盘可操作原生按钮；真实浏览器走查成功态与图示/文本替代；**完整键盘/读屏人工走查未执行**。 |
 
 ## 验收记录
 
-- 仓库门禁（阶段 3 B）：`mvn test` 220 tests 通过；`pnpm test` 24 files / 118 tests 通过；`pnpm typecheck`、`pnpm build` 通过。真实 MySQL 8 + Flyway V1–V9 与 HTTP 核心/边界流程通过；证据见 2027-01-02 的 B 阶段 3 日志。
-- 人工验收：未完成；A 的 008–011 工作台 UI 与 013 图示 UI 尚未合入 `main`。
-- 已知限制：ANN-29/30（P1）未纳入；图示的规范绘制与布局细节见 013；B 未修改 C 的共享规则，嵌套/级联删除的最终交互验收依赖 A 的工作台。
+- 仓库门禁（2027-01-02 A 终验）：后端 `mvn test` **220 tests，0 failures，0 errors**；前端 `pnpm test` **33 files / 272 tests 通过**；`pnpm typecheck`、`pnpm build` 通过；B 的真实 MySQL/HTTP 证据见 B 阶段 3 日志。
+- 真实链路（2027-01-02 A 终验）：独立临时 MySQL 3307 + 后端 + API 模式前端 + 无头 Edge——ann1 在关系工作台建立 J(P1,P2)、S(J(P1,P2),P3)，保存草稿并提交，X6 图示实际渲染 5 节点 4 边；ann2 经真实 HTTP 提交仅 J(P1,P2) 进入待裁定；adj 在关系裁定工作台采用差异关系 S(J(P1,P2),P3)、保存草稿并确认，图示与文本替代同步更新，任务完成（`.spike/stage3a-e2e.log`、`.spike/stage3a-shots/`，ignored）。
+- 人工验收：A 在真实浏览器完成成功态、嵌套关系、图示渲染/文本替代、草稿/提交与裁定确认；**未执行**真实浏览器鼠标拖拽节点后的布局持久化回归与完整键盘/读屏人工走查。
+- 已知限制：ANN-29/30（P1）未纳入；真实浏览器内节点拖拽布局保存由组件/领域测试与载荷断言覆盖，未做人工拖拽复现；前端使用指南 v1.2 全量标签/关系目录，任务指南声明子集时的前端限制见 008 已知限制；关系“修改已建关系”以删除后重建实现（P1 原非目标）。

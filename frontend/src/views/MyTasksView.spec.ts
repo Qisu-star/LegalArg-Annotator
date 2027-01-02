@@ -35,8 +35,8 @@ const tasks: MyTaskItem[] = [
     stageSummary: '要素标注 · 待裁定',
     updatedAt: '2026-12-25T14:05:00',
     actions: [
-      { key: 'adjudicate', label: '进入要素裁定', enabled: true },
-      { key: 'comments', label: '查看批注', enabled: false, reason: '当前裁定尚未打回' },
+      { key: 'adjudicate', label: '进入要素裁定', enabled: true, stage: 'element', docId: 'D202' },
+      { key: 'comments', label: '查看批注', enabled: true, stage: 'element', docId: 'D202', adjudicationId: 'ADJ202' },
       { key: 'result', label: '查看结果', enabled: false, reason: '任务尚未完成' },
     ],
   },
@@ -102,6 +102,18 @@ async function mountView() {
       { path: '/', name: 'home', component: { template: '<div />' } },
       { path: '/tasks/new', name: 'task-create', component: { template: '<div />' } },
       { path: '/my-tasks/:taskId/cutting/:docId', name: 'cutting-workbench', component: { template: '<div />' } },
+      { path: '/my-tasks/:taskId/element/:docId', name: 'element-workbench', component: { template: '<div />' } },
+      { path: '/my-tasks/:taskId/relation/:docId', name: 'relation-workbench', component: { template: '<div />' } },
+      {
+        path: '/my-tasks/:taskId/adjudicate/:stage/:docId',
+        name: 'adjudication-workbench',
+        component: { template: '<div />' },
+      },
+      {
+        path: '/my-tasks/:taskId/comments/:adjudicationId',
+        name: 'adjudication-comments',
+        component: { template: '<div />' },
+      },
       { path: '/my-tasks/:taskId/result', name: 'task-result', component: { template: '<div />' } },
     ],
   })
@@ -165,16 +177,28 @@ describe('MyTasksView（Spec 005 页面接线）', () => {
     expect(router.currentRoute.value.params).toMatchObject({ taskId: 'T201', docId: 'D201' })
   })
 
-  it('点击暂未开放工作台时给出提示，结果与导出入口进入结果页', async () => {
+  it('裁定与批注入口分别进入裁定工作台和批注页，结果与导出入口进入结果页', async () => {
     wrapper = await mountView()
     await flushPromises()
 
     await wrapper.findAll('.task-card')[1].get('[data-action="adjudicate"]').trigger('click')
     await flushPromises()
 
-    expect(router.currentRoute.value.name).toBe('home')
-    expect(wrapper.get('.stage-alert.is-warning').text()).toContain('“进入要素裁定”暂未开放')
-    expect(wrapper.get('.stage-alert.is-warning').text()).toContain('后续阶段')
+    expect(router.currentRoute.value.name).toBe('adjudication-workbench')
+    expect(router.currentRoute.value.params).toMatchObject({
+      taskId: 'T202',
+      stage: 'element',
+      docId: 'D202',
+    })
+
+    await wrapper.findAll('.task-card')[1].get('[data-action="comments"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.name).toBe('adjudication-comments')
+    expect(router.currentRoute.value.params).toMatchObject({
+      taskId: 'T202',
+      adjudicationId: 'ADJ202',
+    })
+    expect(router.currentRoute.value.query).toMatchObject({ stage: 'element', docId: 'D202' })
 
     await wrapper.findAll('.task-card')[2].get('[data-action="result"]').trigger('click')
     await flushPromises()
@@ -186,5 +210,53 @@ describe('MyTasksView（Spec 005 页面接线）', () => {
     await flushPromises()
     expect(router.currentRoute.value.name).toBe('task-result')
     expect(router.currentRoute.value.query.export).toBe('1')
+  })
+
+  it('标注入口按 element/relation 阶段进入对应工作台', async () => {
+    mockListMyTasks.mockImplementationOnce(async () => ({
+      items: [
+        {
+          ...tasks[3],
+          actions: [
+            { key: 'annotate', label: '进入要素标注', enabled: true, stage: 'element', docId: 'D204' },
+            { key: 'annotate', label: '进入关系标注', enabled: true, stage: 'relation', docId: 'D205' },
+          ],
+        },
+      ],
+      total: 1,
+      page: 1,
+      pageSize: 5,
+    }))
+    wrapper = await mountView()
+    await flushPromises()
+    await wrapper.get('.task-card [data-stage="element"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.name).toBe('element-workbench')
+    expect(router.currentRoute.value.params).toMatchObject({ taskId: 'T204', docId: 'D204' })
+
+    await wrapper.get('.task-card [data-stage="relation"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.name).toBe('relation-workbench')
+    expect(router.currentRoute.value.params).toMatchObject({ taskId: 'T204', docId: 'D205' })
+  })
+
+  it('可用入口缺少目标信息时给出明确提示且不误导航', async () => {
+    mockListMyTasks.mockImplementationOnce(async () => ({
+      items: [
+        {
+          ...tasks[0],
+          actions: [{ key: 'adjudicate', label: '暂未开放的入口', enabled: true }],
+        },
+      ],
+      total: 1,
+      page: 1,
+      pageSize: 5,
+    }))
+    wrapper = await mountView()
+    await flushPromises()
+    await wrapper.get('.task-card [data-action="adjudicate"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.name).toBe('home')
+    expect(wrapper.get('.stage-alert.is-warning').text()).toContain('“暂未开放的入口”暂未开放')
   })
 })
