@@ -1,0 +1,546 @@
+{
+  "version": 1,
+  "description": "LegalArg 008/009/010/014/015 共享标注规则测试向量：标签目录、子类型、完整标签提交、关系校验与规范化、切割一致率、来源映射。后端 JUnit 与前端 Vitest 共用本文件。",
+  "tagAllowedCases": [
+    {
+      "name": "无法识别指南标签时回退全量目录",
+      "guideTags": [],
+      "primaryTag": "GM",
+      "allowed": true
+    },
+    {
+      "name": "自定义且无法辨认的指南标签回退全量目录",
+      "guideTags": ["自定义标签"],
+      "primaryTag": "SM",
+      "allowed": true
+    },
+    {
+      "name": "命题要素分组允许 GM",
+      "guideTags": ["命题要素"],
+      "primaryTag": "GM",
+      "allowed": true
+    },
+    {
+      "name": "命题要素分组拒绝 IS",
+      "guideTags": ["命题要素"],
+      "primaryTag": "IS",
+      "allowed": false
+    },
+    {
+      "name": "非命题要素分组允许 IS",
+      "guideTags": ["非命题要素"],
+      "primaryTag": "IS",
+      "allowed": true
+    },
+    {
+      "name": "非命题要素分组拒绝 SM",
+      "guideTags": ["非命题要素"],
+      "primaryTag": "SM",
+      "allowed": false
+    },
+    {
+      "name": "指南显式声明代码时允许 SM",
+      "guideTags": ["SM", "GM"],
+      "primaryTag": "SM",
+      "allowed": true
+    },
+    {
+      "name": "未知一级标签拒绝",
+      "guideTags": [],
+      "primaryTag": "XX",
+      "allowed": false
+    }
+  ],
+  "subTypeCases": [
+    {
+      "name": "GM-L 是 GM 的合法子类型",
+      "primaryTag": "GM",
+      "subType": "GM-L",
+      "valid": true
+    },
+    {
+      "name": "GM-C 不存在",
+      "primaryTag": "GM",
+      "subType": "GM-C",
+      "valid": false
+    },
+    {
+      "name": "SM 是 SM 的合法子类型",
+      "primaryTag": "SM",
+      "subType": "SM",
+      "valid": true
+    },
+    {
+      "name": "SM-C 是 SM 的合法子类型",
+      "primaryTag": "SM",
+      "subType": "SM-C",
+      "valid": true
+    },
+    {
+      "name": "GM 下不能使用 SM-C",
+      "primaryTag": "GM",
+      "subType": "SM-C",
+      "valid": false
+    },
+    {
+      "name": "IS 没有子类型",
+      "primaryTag": "IS",
+      "subType": "GM-L",
+      "valid": false
+    }
+  ],
+  "labelCases": [
+    {
+      "name": "GM + GM-L 提交合法",
+      "guideTags": [],
+      "primaryTag": "GM",
+      "subType": "GM-L",
+      "valid": true
+    },
+    {
+      "name": "GM 缺子类型提交非法",
+      "guideTags": [],
+      "primaryTag": "GM",
+      "subType": null,
+      "valid": false
+    },
+    {
+      "name": "GM + 错误子类型提交非法",
+      "guideTags": [],
+      "primaryTag": "GM",
+      "subType": "SM-C",
+      "valid": false
+    },
+    {
+      "name": "SM + SM 提交合法",
+      "guideTags": [],
+      "primaryTag": "SM",
+      "subType": "SM",
+      "valid": true
+    },
+    {
+      "name": "IS 无子类型提交合法",
+      "guideTags": [],
+      "primaryTag": "IS",
+      "subType": null,
+      "valid": true
+    },
+    {
+      "name": "IS 带子类型提交非法",
+      "guideTags": [],
+      "primaryTag": "IS",
+      "subType": "GM-L",
+      "valid": false
+    },
+    {
+      "name": "命题指南下 IS 提交非法",
+      "guideTags": ["命题要素"],
+      "primaryTag": "IS",
+      "subType": null,
+      "valid": false
+    },
+    {
+      "name": "命题指南下 GM + GM-I 提交合法",
+      "guideTags": ["命题要素"],
+      "primaryTag": "GM",
+      "subType": "GM-I",
+      "valid": true
+    },
+    {
+      "name": "非命题指南下 GM + GM-I 提交非法",
+      "guideTags": ["非命题要素"],
+      "primaryTag": "GM",
+      "subType": "GM-I",
+      "valid": false
+    },
+    {
+      "name": "待分配要素提交非法",
+      "guideTags": [],
+      "primaryTag": null,
+      "subType": null,
+      "valid": false
+    },
+    {
+      "name": "无一级标签但填写子类型提交非法",
+      "guideTags": [],
+      "primaryTag": null,
+      "subType": "GM-L",
+      "valid": false
+    }
+  ],
+  "relationCases": [
+    {
+      "name": "S/A/M 元数与 J/I 多操作数合法",
+      "elementKeys": ["e1", "e2", "e3"],
+      "relations": [
+        {
+          "key": "r1",
+          "kind": "S",
+          "operands": [
+            { "kind": "element", "key": "e1" },
+            { "kind": "element", "key": "e2" }
+          ]
+        },
+        {
+          "key": "r2",
+          "kind": "A",
+          "operands": [
+            { "kind": "element", "key": "e1" },
+            { "kind": "element", "key": "e2" }
+          ]
+        },
+        {
+          "key": "r3",
+          "kind": "M",
+          "operands": [
+            { "kind": "element", "key": "e2" },
+            { "kind": "element", "key": "e1" }
+          ]
+        },
+        {
+          "key": "r4",
+          "kind": "J",
+          "operands": [
+            { "kind": "element", "key": "e1" },
+            { "kind": "element", "key": "e2" }
+          ]
+        },
+        {
+          "key": "r5",
+          "kind": "I",
+          "operands": [
+            { "kind": "element", "key": "e1" },
+            { "kind": "element", "key": "e2" },
+            { "kind": "element", "key": "e3" }
+          ]
+        }
+      ],
+      "valid": true,
+      "expressions": {
+        "r1": "S(P1, P2)",
+        "r2": "A(P1, P2)",
+        "r3": "M(P2, P1)",
+        "r4": "J(P1, P2)",
+        "r5": "I(P1, P2, P3)"
+      },
+      "normalizedExpressions": {
+        "r1": "S(P1, P2)",
+        "r2": "A(P1, P2)",
+        "r3": "M(P2, P1)",
+        "r4": "J(P1, P2)",
+        "r5": "I(P1, P2, P3)"
+      }
+    },
+    {
+      "name": "S 只有一个操作数非法",
+      "elementKeys": ["e1"],
+      "relations": [
+        {
+          "key": "r1",
+          "kind": "S",
+          "operands": [{ "kind": "element", "key": "e1" }]
+        }
+      ],
+      "valid": false
+    },
+    {
+      "name": "S 有三个操作数非法",
+      "elementKeys": ["e1", "e2", "e3"],
+      "relations": [
+        {
+          "key": "r1",
+          "kind": "S",
+          "operands": [
+            { "kind": "element", "key": "e1" },
+            { "kind": "element", "key": "e2" },
+            { "kind": "element", "key": "e3" }
+          ]
+        }
+      ],
+      "valid": false
+    },
+    {
+      "name": "J 只有一个操作数非法",
+      "elementKeys": ["e1"],
+      "relations": [
+        {
+          "key": "r1",
+          "kind": "J",
+          "operands": [{ "kind": "element", "key": "e1" }]
+        }
+      ],
+      "valid": false
+    },
+    {
+      "name": "I 含重复操作数非法",
+      "elementKeys": ["e1"],
+      "relations": [
+        {
+          "key": "r1",
+          "kind": "I",
+          "operands": [
+            { "kind": "element", "key": "e1" },
+            { "kind": "element", "key": "e1" }
+          ]
+        }
+      ],
+      "valid": false
+    },
+    {
+      "name": "未知关系类型非法",
+      "elementKeys": ["e1", "e2"],
+      "relations": [
+        {
+          "key": "r1",
+          "kind": "X",
+          "operands": [
+            { "kind": "element", "key": "e1" },
+            { "kind": "element", "key": "e2" }
+          ]
+        }
+      ],
+      "valid": false
+    },
+    {
+      "name": "引用不存在的要素非法",
+      "elementKeys": ["e1"],
+      "relations": [
+        {
+          "key": "r1",
+          "kind": "S",
+          "operands": [
+            { "kind": "element", "key": "e1" },
+            { "kind": "element", "key": "missing" }
+          ]
+        }
+      ],
+      "valid": false
+    },
+    {
+      "name": "引用后建立的关系非法",
+      "elementKeys": ["e1", "e2", "e3"],
+      "relations": [
+        {
+          "key": "r1",
+          "kind": "S",
+          "operands": [
+            { "kind": "element", "key": "e1" },
+            { "kind": "relation", "key": "r2" }
+          ]
+        },
+        {
+          "key": "r2",
+          "kind": "S",
+          "operands": [
+            { "kind": "element", "key": "e2" },
+            { "kind": "element", "key": "e3" }
+          ]
+        }
+      ],
+      "valid": false
+    },
+    {
+      "name": "关系引用自身非法",
+      "elementKeys": ["e1"],
+      "relations": [
+        {
+          "key": "r1",
+          "kind": "S",
+          "operands": [
+            { "kind": "element", "key": "e1" },
+            { "kind": "relation", "key": "r1" }
+          ]
+        }
+      ],
+      "valid": false
+    },
+    {
+      "name": "嵌套关系递归规范化且保留原序",
+      "elementKeys": ["e1", "e2", "e3", "e4", "e5", "e6", "e7", "e8", "e9", "e10"],
+      "relations": [
+        {
+          "key": "r1",
+          "kind": "J",
+          "operands": [
+            { "kind": "element", "key": "e10" },
+            { "kind": "element", "key": "e2" }
+          ]
+        },
+        {
+          "key": "r2",
+          "kind": "J",
+          "operands": [
+            { "kind": "element", "key": "e3" },
+            { "kind": "element", "key": "e1" }
+          ]
+        },
+        {
+          "key": "r3",
+          "kind": "J",
+          "operands": [
+            { "kind": "relation", "key": "r1" },
+            { "kind": "relation", "key": "r2" }
+          ]
+        },
+        {
+          "key": "a1",
+          "kind": "J",
+          "operands": [
+            { "kind": "element", "key": "e1" },
+            { "kind": "element", "key": "e2" }
+          ]
+        },
+        {
+          "key": "a2",
+          "kind": "S",
+          "operands": [
+            { "kind": "element", "key": "e1" },
+            { "kind": "element", "key": "e3" }
+          ]
+        },
+        {
+          "key": "a3",
+          "kind": "J",
+          "operands": [
+            { "kind": "relation", "key": "a2" },
+            { "kind": "relation", "key": "a1" }
+          ]
+        }
+      ],
+      "valid": true,
+      "expressions": {
+        "r1": "J(P10, P2)",
+        "r2": "J(P3, P1)",
+        "r3": "J(J(P10, P2), J(P3, P1))",
+        "a1": "J(P1, P2)",
+        "a2": "S(P1, P3)",
+        "a3": "J(S(P1, P3), J(P1, P2))"
+      },
+      "normalizedExpressions": {
+        "r1": "J(P2, P10)",
+        "r2": "J(P1, P3)",
+        "r3": "J(J(P1, P3), J(P2, P10))",
+        "a1": "J(P1, P2)",
+        "a2": "S(P1, P3)",
+        "a3": "J(J(P1, P2), S(P1, P3))"
+      }
+    },
+    {
+      "name": "最小序号相同的嵌套关系稳定排序",
+      "elementKeys": ["e1", "e2", "e3", "e4", "e5"],
+      "relations": [
+        {
+          "key": "r1",
+          "kind": "J",
+          "operands": [
+            { "kind": "element", "key": "e2" },
+            { "kind": "element", "key": "e1" }
+          ]
+        },
+        {
+          "key": "r2",
+          "kind": "I",
+          "operands": [
+            { "kind": "relation", "key": "r1" },
+            { "kind": "element", "key": "e2" }
+          ]
+        },
+        {
+          "key": "r3",
+          "kind": "S",
+          "operands": [
+            { "kind": "element", "key": "e3" },
+            { "kind": "relation", "key": "r1" }
+          ]
+        },
+        {
+          "key": "r4",
+          "kind": "J",
+          "operands": [
+            { "kind": "relation", "key": "r3" },
+            { "kind": "relation", "key": "r1" }
+          ]
+        }
+      ],
+      "valid": true,
+      "expressions": {
+        "r1": "J(P2, P1)",
+        "r2": "I(J(P2, P1), P2)",
+        "r3": "S(P3, J(P2, P1))",
+        "r4": "J(S(P3, J(P2, P1)), J(P2, P1))"
+      },
+      "normalizedExpressions": {
+        "r1": "J(P1, P2)",
+        "r2": "I(J(P1, P2), P2)",
+        "r3": "S(P3, J(P1, P2))",
+        "r4": "J(J(P1, P2), S(P3, J(P1, P2)))"
+      }
+    }
+  ],
+  "cuttingF1Cases": [
+    {
+      "name": "完全相同边界得 1.0",
+      "leftBoundaries": [0, 2, 4, 6, 10],
+      "rightBoundaries": [0, 2, 4, 6, 10],
+      "expected": 1.0
+    },
+    {
+      "name": "恰好 0.80",
+      "leftBoundaries": [0, 1, 2, 3, 10],
+      "rightBoundaries": [0, 1, 2, 4, 10],
+      "expected": 0.8
+    },
+    {
+      "name": "相差一个内部边界约 0.857142",
+      "leftBoundaries": [0, 1, 2, 3, 4, 5, 10],
+      "rightBoundaries": [0, 1, 2, 3, 4, 6, 10],
+      "expected": 0.8571428571428571
+    },
+    {
+      "name": "额外边界降低一致率",
+      "leftBoundaries": [0, 10],
+      "rightBoundaries": [0, 4, 8, 10],
+      "expected": 0.6666666666666666
+    }
+  ],
+  "sourceMappingCases": [
+    {
+      "name": "切割来源区分继承、采用他版与裁定者编辑",
+      "baseVersionId": "B1",
+      "submissions": [
+        {
+          "versionId": "B1",
+          "authorId": "u1",
+          "authorName": "标注员一",
+          "units": [
+            { "key": "B1-1", "seq": 1, "start": 0, "end": 2 },
+            { "key": "B1-2", "seq": 2, "start": 2, "end": 6 }
+          ]
+        },
+        {
+          "versionId": "B2",
+          "authorId": "u2",
+          "authorName": "标注员二",
+          "units": [
+            { "key": "B2-1", "seq": 1, "start": 0, "end": 2 },
+            { "key": "B2-2", "seq": 2, "start": 2, "end": 4 },
+            { "key": "B2-3", "seq": 3, "start": 4, "end": 6 }
+          ]
+        }
+      ],
+      "resultUnits": [
+        { "start": 0, "end": 2 },
+        { "start": 2, "end": 4 },
+        { "start": 4, "end": 5 },
+        { "start": 5, "end": 6 }
+      ],
+      "expectedSources": [
+        { "start": 0, "end": 2, "sourceType": "inherited", "sourceVersionId": "B1" },
+        { "start": 2, "end": 4, "sourceType": "version", "sourceVersionId": "B2" },
+        { "start": 4, "end": 5, "sourceType": "adjudicator", "sourceVersionId": null },
+        { "start": 5, "end": 6, "sourceType": "adjudicator", "sourceVersionId": null }
+      ],
+      "expectedAdoptedVersionIds": ["B1", "B2"]
+    }
+  ]
+}
