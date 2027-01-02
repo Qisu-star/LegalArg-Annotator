@@ -139,6 +139,7 @@
   - 确认时当前阶段来源按基底/他版/裁定者编辑推导；前一阶段对象来源映射从上一 confirmed 版本复制，保留原始来源类型。
 - 共享规则复核与对齐：直接复用 C 的 `AnnotationTagCatalog`、`AnnotationRelationRules`（含嵌套表达式与规范化）；新增 `testdata/annotation/shared-rules.json` 跨语言向量，B 后端 `SharedAnnotationRuleVectorsTest` 4 项与前端 `sharedAnnotationRules.spec.ts` 2 项已消费；C 的 014/015 测试待接入，未修改共享规则实现。
 - 并发一致性：真实并发验证发现 MyBatis 会话级本地缓存会在行锁等待后返回旧裁定状态；在 `application.yml` 设置 `mybatis-plus.configuration.local-cache-scope: statement` 修复，并验证并发开始/确认/打回与同 requestId 重放。
+- 过期上传清理：真实过期上传测试发现清理随失败请求的外层事务回滚；`ExportService` 改为 `REQUIRES_NEW` 独立事务清理，保留旧构造器供单测直接实例化。
 - 本地验证：
   - 后端：`mvn test` → 220 tests，0 failures/errors（含 ElementValidator、AdjudicationRules、AdjudicationAssembler、AdjudicationControllerTest、ExportControllerTest、ExportNaming、ExportContentBuilder、ExportWorkerTest、ExportStorageTest、SharedAnnotationRuleVectorsTest 等新增测试；JBR 21 上按既有环境加 `-Djdk.attach.allowAttachSelf=true -Dnet.bytebuddy.experimental=true`）。
   - 前端：`pnpm test` → 24 files / 118 tests 通过（`NODE_OPTIONS=--no-experimental-webstorage` 规避本机 Node 24 的 jsdom localStorage 冲突）；`pnpm typecheck`、`pnpm build` 通过。
@@ -146,6 +147,7 @@
   - 多文书真实链路：两文书任务第一份关系确认后 result 仍返回 409、任务未完成；第二份确认后任务 completed，result 与 JSON 导出均含两份文书（30 项断言通过）；TaskResultView 多文书展示单测通过。
   - 并发真实链路：26 项断言通过（并发 start/confirm 不同 requestId 为 200+409、同 requestId 两次 200；reject/confirm、cancel/confirm、transfer/confirm 均恰好一个成功；DB 抽查每阶段仅 1 条裁定记录）；缓存修复后复跑核心 59、边界 35、两文书 30 项全部通过。
   - 校验/负向真实链路：33 项断言通过（显式基底替代默认基、008/009 非法提交均 422 且阶段不推进、012 上传权限/格式/文件/复用/未完成任务的异常与 201/202 正常路径）。
+  - 格式/清理真实链路：26 项断言通过（匿名 401、JPG/SVG 导出成功、多图 ZIP 含 2 条目、过期上传 422 后清理且无导出记录）。
   - 真实数据库抽查：task1 relation 阶段两名标注员当前版本分别为 rejected/adopted；确认后的裁定记录重复确认返回 `ALREADY_CONFIRMED` 并带 `adjudicationId`/`adjudicationVersionId`。
 - 未完成 / 待联调：
   - A 的 008–011 工作台、013 图示渲染 UI 尚未在 main；相应页面验收、MyTasks 的 adjudicate/comments 路由接线、结果页图示渲染仍未完成。

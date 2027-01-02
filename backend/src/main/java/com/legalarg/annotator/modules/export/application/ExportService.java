@@ -36,14 +36,18 @@ import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilderFactory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.task.TaskExecutor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
@@ -75,6 +79,7 @@ public class ExportService {
     private final ExportWorker exportWorker;
     private final ResultViewBuilder resultViewBuilder;
     private final TaskExecutor exportTaskExecutor;
+    private TransactionTemplate cleanupTransaction;
 
     public ExportService(
             ExportRecordRepository recordRepository,
@@ -99,6 +104,17 @@ public class ExportService {
         this.exportWorker = exportWorker;
         this.resultViewBuilder = resultViewBuilder;
         this.exportTaskExecutor = exportTaskExecutor;
+    }
+
+    /**
+     * 清理必须在独立事务中提交，避免当前请求因校验失败回滚时连同过期上传清理一起回滚。
+     * 用 setter 注入保留服务构造器供既有单元测试直接构造。
+     */
+    @Autowired
+    void configureCleanupTransaction(PlatformTransactionManager transactionManager) {
+        TransactionTemplate template = new TransactionTemplate(transactionManager);
+        template.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        this.cleanupTransaction = template;
     }
 
     @Transactional(readOnly = true)
@@ -374,7 +390,7 @@ public class ExportService {
     }
 
     private void cleanupExpiredUploadsSafely(LocalDateTime now) {
-        try {
+        Runnable cleanup = () -> {
             List<DiagramUpload> expired = uploadRepository.selectList(
                     Wrappers.<DiagramUpload>lambdaQuery()
                             .lt(DiagramUpload::getExpiresAt, now)
@@ -386,6 +402,13 @@ public class ExportService {
                 } catch (RuntimeException exception) {
                     LOGGER.warn("清理过期图示上传失败，uploadId={}", upload.getId(), exception);
                 }
+            }
+        };
+        try {
+            if (cleanupTransaction == null) {
+                cleanup.run();
+            } else {
+                cleanupTransaction.executeWithoutResult(status -> cleanup.run());
             }
         } catch (RuntimeException exception) {
             LOGGER.warn("清理过期图示上传批次失败", exception);
